@@ -502,9 +502,12 @@ const HOST_ELEMENT = 2
 end
 
 # The box of element `e` (zero-based, per dimension) of a block. Both
-# faces are computed as `origin + h·(multiple of P+1)`, as TreeAMR's
-# `nodeposition` computes the face nodes, so neighbouring elements share
-# their faces bit for bit.
+# faces are computed as `origin + h·(multiple of P+1)`, so neighbouring
+# elements of a block share their faces bit for bit. Since TreeAMR 0.3
+# `nodeposition` forms a face node from the patch's low corner and the
+# block's integer corner in one rounding, so a box's face and the node on
+# it may differ in the last bit, as may two blocks' boxes at their common
+# face; nothing reads either to the bit.
 @inline function element_box(origin, h, e, ::Val{P1}, ::Val{D}) where {P1,D}
     lo = SVector(ntuple(d -> origin[d] + h * (e[d] * P1), Val(D)))
     hi = SVector(ntuple(d -> origin[d] + h * ((e[d] + 1) * P1), Val(D)))

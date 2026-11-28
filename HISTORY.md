@@ -3373,6 +3373,16 @@ force's take-over, for M6b to take.
 - 2026-11-11: TreeAMR 0.2.9 required, for `locate_point` in a patch
   (`PatchPoint`), which M8c's particles in the ball need. The suite
   passes against it unchanged elsewhere.
+- 2026-11-27: TreeAMR 0.3 required (pull request #27), its M22's closed
+  blocks. Element sets are unchanged; every position is now
+  `nodeposition`'s, from the patch's low corner and the block's integer
+  corner in one rounding, so two tests that compared positions or the
+  nested boxes' remainder bit for bit with the old construction compare
+  to rounding instead. Merged into M6b's branch the same day: nothing
+  M6b added forms positions or reads a shared point, so it needed no
+  change; the documents that still named 0.2.9, `node_coordinates`'
+  docstring and the transfer's `element_box`, which claimed its faces
+  are `nodeposition`'s bit for bit, were brought up to date.
 - 2026-11-20: the Symmetry batch scripts became SimLaunch job specs in
   `jobs/`, one per script, at Erik Schnetter's request, following
   SimLaunch's `CONVERTING.md`. SimLaunch takes over what every script

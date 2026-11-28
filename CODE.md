@@ -3129,7 +3129,7 @@ the transfer reads of the mesh goes through it:
   are what a logical integration would have needed.
 - **Points are located in the patch alone** (`frame_locate`): a
   physical position goes to the patch's logical one, `(x − origin)/scale`,
-  and to TreeAMR 0.2.9's `locate_point(forest, PatchPoint(ξ, p))`; a
+  and to TreeAMR's `locate_point(forest, PatchPoint(ξ, p))`; a
   position outside the patch is outside the domain. The transfer looks
   across no glue, as it looks for no periodic images.
 - **Only the patch's blocks** take part: the projection's blocks, the
@@ -3403,10 +3403,11 @@ array operations on any backend, and the values come to the host, where
 `sphere_modes` multiplies them by the rule's table. On the CPU the
 values are TreeAMR's `interpolate` to `10⁻¹³`, the same nodes and weights
 summed in another order. TreeAMR's own kernel is not used: in 0.2.9 its
-evaluation of located `PatchPoint`s from a state vector does not compile
+evaluation of located `PatchPoint`s from a state vector did not compile
 for CUDA (a `typejoin` that allocates, job 599405): a reassigned
-variable captured by a closure, which TreeAMR's pull request 42 fixes,
-**(open)** until a release has it. Beyond the window's `R₂` the remainder is the field, so
+variable captured by a closure, which TreeAMR's pull request 42 fixed.
+0.3 has the fix; whether its kernel can now replace this one is not
+tried **(open)**. Beyond the window's `R₂` the remainder is the field, so
 on spheres there the modes are `Φ`'s.
 
 **Its error.** A point's value converges as `O(h^{P+1})`. A mode is a
@@ -4084,9 +4085,11 @@ step is the field's right-hand side and the source.
   specs, and `simwatch.sh`, which they share, kept for those whose spec
   has not yet given their numbers on the cluster; each goes when it has.
 
-`Project.toml` requires TreeAMR 0.2.9 (for the element centering, for
-the forests of patches of its M17, which the annulus runs on, and for
-locating a point in a patch, which the particles in the ball need) and
+`Project.toml` requires TreeAMR 0.3 (for the element centering, for
+the forests of patches of its M17, which the annulus runs on, for
+locating a point in a patch, which the particles in the ball need, and
+its M22's positions, formed by `nodeposition` from the patch's low
+corner and the block's integer corner) and
 Julia 1.13, as TreeWave does, and IMEXRungeKutta 1.4 (for `reuse`),
 which is not registered and comes from its repository through
 `[sources]`, as in TreeHydro; `test/Project.toml` names it the same way.

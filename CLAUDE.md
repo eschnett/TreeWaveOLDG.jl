@@ -596,8 +596,8 @@ guards.
 - `origin` is `https://github.com/eschnett/TreeWaveOLDG.jl.git`, and
   `main` tracks it. Work on a branch; do not push, open a pull request,
   or merge to `main` without being asked.
-- Not registered. TreeAMR 0.2.9 (with M17's forests of patches and
-  `locate_point` in a patch) comes
+- Not registered. TreeAMR 0.3 (with M17's forests of patches,
+  `locate_point` in a patch and M22's closed blocks) comes
   from the General registry, not from a local checkout; IMEXRungeKutta,
   which is not registered, from its GitHub repository through
   `[sources]` in `Project.toml` and `test/Project.toml`.

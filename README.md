@@ -142,7 +142,7 @@ one; the plane wave converges at order `P` there too:
 julia --project=. -t 4,0 bin/sevenpatch.jl --P=2,3 --scales=1,2 --Rm=2
 ```
 
-The mesh is TreeAMR's, with its element centering (TreeAMR 0.2.9), and
+The mesh is TreeAMR's, with its element centering (TreeAMR 0.3), and
 across a coarse-fine face the coupling keeps the discrete energy an
 exact invariant. The L2 error converges at order `P` on a refined
 forest; in two and more dimensions the largest pointwise error loses
