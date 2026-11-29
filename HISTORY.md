@@ -3483,7 +3483,9 @@ force's take-over, for M6b to take.
     updated between them, and its release with the radial velocity from
     energy balance ("Initial data", steps 3 and 4). That step's radial
     velocity goes into the past instead, against the eccentricity of
-    `0.039q²` that M6b's circle left. `INSPIRAL.md`'s `(1 − W)Ψ̂` and
+    `0.039q²` that M6b's circle left. Built the same day as
+    `inspiral_circular_motion`, M8f's spin-up read at a warped time,
+    with the inspiral linear in it (`CODE.md`, "Initial data"). `INSPIRAL.md`'s `(1 − W)Ψ̂` and
     uniform motion's far field were ruled out before (M8c, M8d, M8e,
     `CODE.md`, "Particles in the ball" and "Waveforms" under "Measured
     results"), and M8f made the retarded field of an assumed past clean;

@@ -318,6 +318,16 @@ A few of the suite's files in the full tier, on four threads and with
 `jobs/tests_by_part.jl`, whose `parts` name them (`test/runtests.jl`
 with the files named); a new part is a new snapshot.
 
+M7's orbits: `bin/binary.jl --inspiral` from the past that already
+inspirals ("Initial data"), on Symmetry `jobs/orbits.jl` (`d/4`, `d/6`,
+the past's circle) and `jobs/orbits_mpi.jl` (`d/8` on four nodes), each
+run a job resumed from checkpoints; `bin/orbits.jl` compares them with
+`circular_orbit`'s rate, the flux and each other, in seconds:
+
+```bash
+julia --project=. bin/orbits.jl 4=ROWS:FLUX 6=ROWS:FLUX 8=ROWS:FLUX
+```
+
 The movie of two charges on a circle ("The movie"): `bin/orbit_movie.jl`
 writes frames of the field in the orbit's plane, `bin/orbit_exact.jl`
 the exact field's frames for the same options (about a second per frame

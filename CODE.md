@@ -3725,12 +3725,9 @@ movie](#the-movie-1) in "Measured results".
 
 `INSPIRAL.md`'s binary of "Parameters for a first run", as far as
 `INSPIRAL-PLAN.md`'s M6b takes it: the orbit, the force that holds it,
-the data, and the hand-over from the orbit to the forces. M7 replaces
-the warm-up and the release of "Initial data", steps 3 and 4, by the
-same hand-over from a past whose radius already shrinks at the
-inspiral's rate, step 4's radial velocity put into the past rather than
-into a release **(proposed)** (`INSPIRAL-PLAN.md`'s M7; `HISTORY.md`,
-"Settled later").
+the data, and the hand-over from the orbit to the forces; and M7's past
+that already inspirals, which replaces the warm-up and the release of
+"Initial data", steps 3 and 4 (`HISTORY.md`, "Settled later").
 
 **The binding force.** `NewtonianForce(G)`
 ([`src/predictor.jl`](src/predictor.jl)) is the instantaneous attraction
@@ -3770,6 +3767,32 @@ start-up is no numerical junk: the plan's "released at once with no
 warm-up" on M3b's boxes is replaced by the ball and this past (owner,
 2026-11-20). What the hand-over leaves is a small eccentricity, `2·10⁻⁴`
 ([The binary](#the-binary) under "Measured results").
+
+**A past that already inspirals** (M7). That eccentricity is the
+circle's: the force takes over from a motion without the inspiral's
+radial velocity. `newtonian_binary(…; inspiral = true)` keeps the circle's
+`G`, positions and `Ω` at `t = 0` and gives the past the inspiral's
+rates, the separation falling at `circular_orbit`'s `ḋ` and `Ω` rising at
+`Ω̇ = (dΩ/dd) ḋ` along the circular orbits ([Diagnostics](#diagnostics)):
+`INSPIRAL.md`'s step 4, the radial velocity from energy balance, put into
+the past instead of into a release, and its warm-up in segments not
+needed. The path is `inspiral_circular_motion`
+([`src/prescribed.jl`](src/prescribed.jl)): the inspiral
+`r = r₀ + ṙ₀σ`, `φ = φ₀ + Ω₀σ + Ω̇₀σ²/2` read at the warped time
+`σ = −T − Δ/2 + Δ I((t + T + Δ)/Δ)`, which is `t` from `−T` on, constant
+before `−T − Δ` and has `σ̇ = S_n` between. So M8f's spin-up is kept,
+the radial speed ramped in with the angular one, and the joints are as
+smooth as M8f's: `a` through `a⁽ⁿ⁻¹⁾` continuous, `a⁽ⁿ⁾` jumping, with
+`n = 4` at `a⃜`. With no inspiral it is `ramped_circular_motion`'s path
+to rounding. The inspiral is linear in `σ`: its second derivatives,
+`d̈ ≈ 10⁻⁸`, would change the release's eccentricity by about `10⁻⁷`.
+In the Lagrangian's orbit with the measured energy loss (Wolfram,
+2026-11-29), released at `d = 1` with `circular_orbit`'s `ḋ` the
+eccentricity is `9·10⁻⁸`, against `2.1·10⁻⁴` released from the circle.
+What remains is the gap between the circle's `Ω`, which the predictor's
+boosted static field sets, and the Lagrangian's, `3·10⁻⁶` at `v = 0.2`,
+below the Lagrangian's own `κv⁴` terms. `bin/binary.jl` takes it with
+`--inspiral`.
 
 **The run.** [`bin/binary.jl`](bin/binary.jl) runs it in the seven-patch
 ball with `bin/prescribed.jl`'s `--ball` layout: three nested cubes, the
@@ -4127,7 +4150,17 @@ step is the field's right-hand side and the source.
   bias-corrected `ä` (the breathing instability's "The corrected
   `ä`"); `--window` sets the window's radii;
   `jobs/ringing.jl` runs the circle at lower speeds, with a wider finest
-  cube and with a wider window.
+  cube and with a wider window. `--inspiral` starts it from the past
+  that already inspirals ([Initial data](#initial-data)), as
+  `jobs/orbits.jl` runs M7's `d/4` and `d/6` and the past's circle, and
+  `jobs/orbits_mpi.jl` its `d/8` on four nodes, to `t = 96.5` in the
+  ball of `R1 = 100`.
+- `bin/orbits.jl`: `HDIV=ROWS:FLUX` triples of `bin/binary.jl` runs, per
+  radial period after the hand-over the rows' `ḋ` against
+  `circular_orbit`'s, the orbital energy's loss against the flux through
+  each sphere shifted back by its radius, the eccentricity fitted at
+  `Ω_r`, and with three runs the phase's differences and order
+  ([Diagnostics](#diagnostics)).
 - `bin/flux.jl`: without files, the retarded flux of a charge on a
   circle against the dipole power at several speeds; with
   `HDIV=FILE` pairs of `--flux` files, the flux's mean over whole orbits
@@ -4683,7 +4716,9 @@ which took the workload past half an hour on GitHub's macOS runner.
   flux and rate as Wolfram does from the Bessel integrals, follows the
   rate's series in `v` at small `v`, has `Ω_r = Ω/γ` but for the scalar
   interaction's first order, and finds `newtonian_binary`'s circle and
-  its energy; and the eccentricity fit recovers an oscillation's
+  its energy; `newtonian_binary(…; inspiral = true)` keeps the circle's
+  `G` and starts at `circular_orbit`'s `ḋ` and `(dΩ/dd) ḋ`; and the
+  eccentricity fit recovers an oscillation's
   amplitude about a falling, curving trend. Seconds.
 - `prescribed_tests.jl`: the circle's and hyperbolic motion's `v`, `a`,
   `ȧ`, `ä`, `a⃛` and `a⃜` are the dual-number derivatives of their
@@ -4726,7 +4761,13 @@ which took the workload past half an hour on GitHub's macOS runner.
   is the circle's where the retarded time is after `−T`, the charge at
   rest's before `−T − Δ`, and between solves the wave equation; two
   charges on one circle are `ramped_circular_motion`'s at phase 0 and
-  `π` bit for bit, half an orbit apart, and `isbits`; and on a small
+  `π` bit for bit, half an orbit apart, and `isbits`; the inspiralling
+  circle's jets are its positions' derivatives at rest, in the spin-up
+  and after it to `10⁻⁶⁰`, its joints continuous through `z⁽ⁿ⁺¹⁾` with
+  `a⁽ⁿ⁾` jumping by the warped time's step times the speed there, for
+  `n = 2, 4`, from `−T` on its radius and angular velocity are
+  `r₀ + ṙt` and `Ω₀ + Ω̇t`, without an inspiral it is the ramped circle
+  to rounding, and a pair of them is `isbits`; and on a small
   ball with two charges from their retarded field, the plane's total
   field and rate are that field away from the charges at `t = 0`, to an
   error that falls by more than 4 and 8 from `hₑ = 1/2` to `1/4`; and

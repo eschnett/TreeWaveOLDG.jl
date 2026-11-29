@@ -8,7 +8,7 @@
 
 using IMEXRungeKutta: solve!
 using TreeWaveOLDG: truncate_state!
-using LinearAlgebra: dot, norm
+using LinearAlgebra: cross, dot, norm
 using StaticArrays
 
 const TWP = TreeWaveOLDG
@@ -243,6 +243,74 @@ end
     @test_throws ArgumentError ramped_circular_motion((0, 0, 0), 0.5, 0.2; past=-1)
     @test_throws ArgumentError ramped_circular_motion((0, 0, 0), 0.5, 0.2; depart=0.9)
     @test_throws ArgumentError ramped_circular_motion((0, 0, 0), 0.5, 0.2; n=8)
+end
+
+@testset "The inspiralling circle's jets are its positions' derivatives, and its joints as smooth as asked" begin
+    # Guards `inspiral_circular_motion` (INSPIRAL-PLAN.md's M7): its `v`
+    # through `a⃜` must be the derivatives of its `z` at rest, in the
+    # spin-up and after it, or the source is that of another path; at both
+    # joints `a` and its first `n - 1` derivatives must be continuous and
+    # the `n`-th jump by the warped time's `n + 1`-th derivative times the
+    # speed there; from `-past` on its radius and angular velocity must be
+    # `r₀ + ṙt` and `Ω₀ + Ω̇t`; and without an inspiral it must be the
+    # ramped circle to rounding.
+    setprecision(BigFloat, 256) do
+        rc, v, T₀, Δ = big"0.5", big"0.2", big(3), big(2)
+        ṙ, Ω̇ = big"-4e-3", big"6e-3"
+        Ω = v / rc
+        c = SA[big(1), big(2), big(3)]
+        jet(tr) = (tr.z, tr.v, tr.a, tr.ȧ, tr.ä, tr.a⃛, tr.a⃜)
+        for n in (2, 4)
+            path = inspiral_circular_motion(c, rc, v; rdot=ṙ, omegadot=Ω̇, phase=big"0.3",
+                                            past=T₀, ramp=Δ, n).path
+            for t in big.((-6, -4.5, -3.5, -1, 0.5, 3, 7))
+                tr = path(t)[1]
+                J = jet(tr)
+                for k in 1:6
+                    @test norm(ddt(s -> jet(path(s)[1])[k], t) - J[k + 1]) < big"1e-60"
+                end
+                @test norm(tr.v) < 1
+            end
+            Sn1 = factorial(n + 1) * binomial(2n + 1, n)
+            for (tj, σ) in ((-T₀ - Δ, -T₀ - Δ / 2), (-T₀, -T₀))
+                l, r = jet(path(tj - big"1e-40")[1]), jet(path(tj)[1])
+                for k in 1:(n + 2)
+                    @test norm(l[k] - r[k]) < big"1e-35"
+                end
+                rj = rc + ṙ * σ
+                jump = sqrt(ṙ^2 + rj^2 * (Ω + Ω̇ * σ)^2) * Sn1 / Δ^(n + 1)
+                @test norm(l[n + 3] - r[n + 3]) ≈ jump rtol = 1e-30
+            end
+            @test norm(path(big(-100))[1].v) == 0
+            for t in big.((-2, 0, 5))
+                tr = path(t)[1]
+                y = tr.z - c
+                @test norm(y) ≈ rc + ṙ * t rtol = 1e-70
+                @test norm(cross(y, tr.v)) / dot(y, y) ≈ Ω + Ω̇ * t rtol = 1e-70
+            end
+        end
+    end
+    jet(tr) = (tr.z, tr.v, tr.a, tr.ȧ, tr.ä, tr.a⃛, tr.a⃜)
+    plain = inspiral_circular_motion((1.0, 2.0, 3.0), 0.5, 0.2; rdot=0, omegadot=0,
+                                     phase=0.3, past=20.0).path
+    ramped = ramped_circular_motion((1.0, 2.0, 3.0), 0.5, 0.2; phase=0.3, past=20.0).path
+    for t in (-40.0, -25.0, -20.0, 0.0, 7.0)
+        @test all(norm.(jet(plain(t)[1]) .- jet(ramped(t)[1])) .< 4e-15)
+    end
+    @test isbits(plain)
+    pair = binary_circular_motion((0.1, 0.2, 0.3), 0.5, 0.2; past=2.0, ramp=4.0,
+                                  rdot=-1e-3, omegadot=1e-3).path
+    a = inspiral_circular_motion((0.1, 0.2, 0.3), 0.5, 0.2; rdot=-1e-3, omegadot=1e-3,
+                                 past=2.0, ramp=4.0).path
+    for t in (-10.0, -4.0, 0.0, 3.7)
+        @test pair(t)[1] == a(t)[1]
+        @test pair(t)[1].z + pair(t)[2].z ≈ 2SA[0.1, 0.2, 0.3] atol = 1e-15
+    end
+    @test isbits(pair)
+    @test_throws ArgumentError inspiral_circular_motion((0, 0, 0), 0.5, 0.2; rdot=0.9,
+                                                       omegadot=0)
+    @test_throws ArgumentError inspiral_circular_motion((0, 0, 0), 0.5, 0.2; rdot=0,
+                                                       omegadot=0, past=-1)
 end
 
 @testset "The spun-up past's retarded field is the circle's after -T and the static charge's before" begin

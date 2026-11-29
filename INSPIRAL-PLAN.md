@@ -232,7 +232,9 @@ instability" in "Measured results".
 **Status:** under way (2026-11-29) on `inspiral-m7-orbits`, its open
 choices settled with the owner that day (`HISTORY.md`, "Settled
 later"). Done: `ḋ` to all orders in `v` and the radial frequency
-(`CODE.md`, "Diagnostics"). `INSPIRAL.md`: "Initial
+(`CODE.md`, "Diagnostics"), the past that already inspirals
+(`CODE.md`, "Initial data"), the job specs and the analysis; the series'
+runs are next. `INSPIRAL.md`: "Initial
 data" steps 3–4, validation step 6's flux balance, `ḋ` and phase
 convergence; "Expected accuracy".
 
@@ -248,7 +250,9 @@ estimate is in `HISTORY.md` ("Settled later").
   instability's loop has a quarter of the gain it needs there, so no
   cure is needed, and the choice of cure stays open (`CODE.md`, "Open
   questions"); a run at larger charge with one is not part of M7.
-- **A past that already inspirals**, in place of `INSPIRAL.md`'s
+- **A past that already inspirals** (done, 2026-11-29:
+  `newtonian_binary(…; inspiral = true)`, `bin/binary.jl --inspiral`),
+  in place of `INSPIRAL.md`'s
   warm-up in segments and its release, steps 3 and 4: M6b's hand-over,
   the force taking over from the assumed past over one orbit with
   `n₂ = 4`, from a past whose radius already shrinks at the inspiral's
@@ -279,7 +283,16 @@ estimate is in `HISTORY.md` ("Settled later").
   through SimLaunch's restart chain bit for bit. It is readable only by
   the same Julia, which a run and its restarts share; the raw arrays
   and TOML header the plan first proposed are dropped.
-- **Job specs** in `jobs/` for the run, a run per resolution.
+- **Job specs** (done, 2026-11-29): `jobs/orbits.jl`, `d/4`, `d/6` and
+  the past's inspiralling circle at `d/4`, one node each, and
+  `jobs/orbits_mpi.jl`, `d/8` on four nodes, each a run per job resumed
+  from checkpoints.
+- **The analysis** (done, 2026-11-29): `bin/orbits.jl`, per radial
+  period after the hand-over `ḋ` against `circular_orbit`'s, the energy's
+  loss against the flux through each sphere shifted by its radius, the
+  eccentricity at `Ω_r`, and the phase's differences and order between
+  resolutions. On synthetic rows with a known inspiral it returns the
+  rate and the balance to `10⁻⁶` and an `h²` phase error's order as 2.02.
 - **The series**: `d/4`, `d/6` and `d/8` at `P = 3`, each scaling the
   layout as a whole, and `d/12` only if the phases of those three do not
   separate. M6b's orbit agreed in `ḋ`, `ΔE` and eccentricity to about
@@ -314,7 +327,8 @@ results", and README's status mentioning the orbits.
 M6b's layout with the sphere moved out: three nested cubes at `w0 = 4`,
 the finest of half-width 4, in the cube of `Lc = 16`, and shells of
 radial width about 1 to a Sommerfeld sphere at `R1 = 100`, M8d's ball.
-Five orbits after the one-orbit hand-over end at `t ≈ 94`. The sphere's
+Five radial periods after the one-orbit hand-over, over which
+`bin/orbits.jl` averages, end at `t = 96.5`. The sphere's
 under-resolved return reaches the particles at about
 `(2R1 − R₂)/2 ≈ 98` and a sphere at `r` about `r/2` earlier (`CODE.md`,
 "Particles in the ball" under "Measured results"), so `R1 = 100` keeps
@@ -327,7 +341,7 @@ At `d/8` M8d's ball has `1.78·10⁸` nodes, 1.8 times M6b's at `R1 = 50`,
 the extra all in the shells. M6b's `d/8` took 5.9 s a step on four
 nodes, about 2.1 s of it the field; if the field's part grows with the
 nodes and the particles' stays, a step takes about 7.5 s, and the
-24 000 steps to `t ≈ 94` about 50 hours on four nodes. Scaled the same
+24 700 steps to `t = 96.5` about 51 hours on four nodes. Scaled the same
 way, `d/4` takes about 17 hours and `d/6` about two days on one node.
 These are estimates, to be checked by each run's first steps; all run
 in 24-hour chunks from checkpoints. Should `d/12` be needed, the quarter

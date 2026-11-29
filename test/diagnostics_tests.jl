@@ -166,6 +166,30 @@ end
     @test_throws ArgumentError circular_orbit(heavy, f, 1.0)
 end
 
+@testset "The binary that already inspirals starts at the circular orbit's rates" begin
+    # Guards `newtonian_binary(…; inspiral = true)` (INSPIRAL-PLAN.md's
+    # M7): the same `G` as the circle's, and at `t = 0` the circle's
+    # separation and frequency with the separation falling at
+    # `circular_orbit`'s `ḋ` and the frequency rising at `(dΩ/dd) ḋ`, with
+    # `dΩ/dd` about Kepler's `-3Ω/2d`; a radial speed of the particle
+    # taken for the separation's, or `Ω̇` of the wrong sign, breaks them.
+    q = sqrt(0.005)
+    ms = (ParticleModel(; Q=q, ℓ=1e-3, M=1.0), ParticleModel(; Q=-q, ℓ=1e-3, M=1.0))
+    f, motion = newtonian_binary(ms, 1.0, 0.2; past=30.0, ramp=10.0, inspiral=true)
+    f0, _ = newtonian_binary(ms, 1.0, 0.2; past=30.0, ramp=10.0)
+    @test f == f0
+    o = circular_orbit(ms, f, 1.0)
+    od(t) = (trs = motion.path(t);
+             orbit_diagnostics(ms, f, map(tr -> tr.z, trs), map(tr -> tr.v, trs)))
+    @test od(0.0).d ≈ 1 rtol = 1e-15
+    @test od(0.0).ddot ≈ o.ddot rtol = 1e-12
+    @test od(0.0).omega ≈ 0.4 rtol = 1e-14
+    @test (od(1.0).omega - od(-1.0).omega) / 2 ≈ o.domega * o.ddot rtol = 1e-9
+    @test o.domega ≈ -1.5o.omega rtol = 0.01
+    @test od(10.0).d ≈ 1 + 10o.ddot rtol = 1e-15
+    @test norm(od(5.0).centre) <= 1e-15
+end
+
 @testset "The eccentricity fit finds the oscillation about a secular trend" begin
     # Guards `eccentricity_fit`: a separation that falls and curves while
     # it oscillates at the orbital frequency must give the oscillation's

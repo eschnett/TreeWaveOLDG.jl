@@ -183,11 +183,12 @@ end
 
 The circular orbit of two particles of `models`, of equal masses, at
 separation `d` under `interaction`, to all orders in `v`, as a named
-tuple: each particle's speed `v`, the orbital frequency `omega = 2v/d`,
-the radial frequency `omega_r` at which an eccentric orbit's separation
-oscillates, the orbital `energy` of [`orbit_diagnostics`](@ref), the
-`flux` of [`circular_flux`](@ref), and the inspiral's rate
-`ddot = -flux/(dE/dd)`.
+tuple: each particle's speed `v`, the orbital frequency `omega = 2v/d`
+and its slope `domega = dΩ/dd` along the circular orbits, the radial
+frequency `omega_r` at which an eccentric orbit's separation oscillates,
+the orbital `energy` of [`orbit_diagnostics`](@ref), the `flux` of
+[`circular_flux`](@ref), and the inspiral's rate `ddot = -flux/(dE/dd)`.
+An inspiral along the circular orbits has `Ω̇ = domega · ddot`.
 
 The orbits are those of the Lagrangian whose energy `orbit_diagnostics`
 gives, `-Σ M/γ + K/d - (Q₁Q₂/4πd) V`: exact in the kinetic terms and
@@ -229,7 +230,9 @@ function circular_orbit(models::NTuple{2,ParticleModel}, interaction, d)
     omega = 2v / d
     flux = circular_flux(models[1].Q, models[2].Q, omega, v)
     slope = _circular_energy_slope(M, K, κ, x, s)
-    return (; v, omega, omega_r=omega * sqrt(_radial_ratio2(M, K, κ, x, s)),
+    # Ω = 2v/d, dv/dd = (dx/dd)/2v with dx/dd = -s (dE/dd)/M.
+    domega = 2 * (-d * s * slope / (2M * v) - v) / d^2
+    return (; v, omega, domega, omega_r=omega * sqrt(_radial_ratio2(M, K, κ, x, s)),
             energy=2M * (s - 1), flux, ddot=-flux / slope)
 end
 
