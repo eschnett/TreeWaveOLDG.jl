@@ -64,8 +64,9 @@ The physical position of owned point `I` (an `NTuple{D,Int}` over `1:N`,
 `fs` must be element-centered at `el`'s order.
 
 This is TreeAMR's `coordinates` at the stored index `I + G`. Element `q =
-(I-1) ÷ (P+1)` and node `i = (I-1) % (P+1)` sit at `origin + h·(q(P+1) +
-offsets[i])`, with the block's own origin and spacing, and the offsets of
+(I-1) ÷ (P+1)` and node `i = (I-1) % (P+1)` sit at `lo + h·(B + q(P+1) +
+offsets[i])`, formed by TreeAMR's `nodeposition` from the block's patch
+low corner `lo` and integer corner `B` in one rounding, and the offsets of
 the two face nodes are the integers `0` and `P+1`, so two face nodes at
 one position get bit-identical coordinates.
 """
