@@ -319,9 +319,10 @@ A few of the suite's files in the full tier, on four threads and with
 with the files named); a new part is a new snapshot.
 
 M7's orbits: `bin/binary.jl --inspiral` from the past that already
-inspirals ("Initial data"), on Symmetry `jobs/orbits.jl` (`d/4`, `d/6`,
-the past's circle) and `jobs/orbits_mpi.jl` (`d/8` on four nodes), each
-run a job resumed from checkpoints; `bin/orbits.jl` compares them with
+inspirals ("Initial data"), on Symmetry `jobs/orbits.jl` (`d/4`),
+`orbits_h6.jl` (`d/6`), `orbits_past.jl` (the past's circle) and
+`orbits_mpi.jl` (`d/8` on four nodes), a spec per run, since SimLaunch
+keeps one job at a time per spec with checkpoints; `bin/orbits.jl` compares them with
 `circular_orbit`'s rate, the flux and each other, in seconds:
 
 ```bash

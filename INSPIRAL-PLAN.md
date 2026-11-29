@@ -283,10 +283,13 @@ estimate is in `HISTORY.md` ("Settled later").
   through SimLaunch's restart chain bit for bit. It is readable only by
   the same Julia, which a run and its restarts share; the raw arrays
   and TOML header the plan first proposed are dropped.
-- **Job specs** (done, 2026-11-29): `jobs/orbits.jl`, `d/4`, `d/6` and
-  the past's inspiralling circle at `d/4`, one node each, and
-  `jobs/orbits_mpi.jl`, `d/8` on four nodes, each a run per job resumed
-  from checkpoints.
+- **Job specs** (done, 2026-11-29): `jobs/orbits.jl` (`d/4`),
+  `orbits_h6.jl` (`d/6`) and `orbits_past.jl` (the past's inspiralling
+  circle at `d/4`), one node each, and `orbits_mpi.jl` (`d/8` on four
+  nodes), each a run resumed from checkpoints; one spec per run, since
+  SimLaunch keeps one job at a time per spec with checkpoints. Submitted
+  2026-11-29, study `twoldg-32406b4`: jobs 620370 (`d/4`), 620381
+  (`d/6`), 620382 (the past) and 620372 (`d/8`).
 - **The analysis** (done, 2026-11-29): `bin/orbits.jl`, per radial
   period after the hand-over `ḋ` against `circular_orbit`'s, the energy's
   loss against the flux through each sphere shifted by its radius, the

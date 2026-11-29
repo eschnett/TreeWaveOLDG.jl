@@ -4152,9 +4152,9 @@ step is the field's right-hand side and the source.
   `jobs/ringing.jl` runs the circle at lower speeds, with a wider finest
   cube and with a wider window. `--inspiral` starts it from the past
   that already inspirals ([Initial data](#initial-data)), as
-  `jobs/orbits.jl` runs M7's `d/4` and `d/6` and the past's circle, and
-  `jobs/orbits_mpi.jl` its `d/8` on four nodes, to `t = 96.5` in the
-  ball of `R1 = 100`.
+  `jobs/orbits.jl`, `orbits_h6.jl` and `orbits_past.jl` run M7's `d/4`
+  and `d/6` and the past's circle, and `jobs/orbits_mpi.jl` its `d/8` on
+  four nodes, to `t = 96.5` in the ball of `R1 = 100`.
 - `bin/orbits.jl`: `HDIV=ROWS:FLUX` triples of `bin/binary.jl` runs, per
   radial period after the hand-over the rows' `ḋ` against
   `circular_orbit`'s, the orbital energy's loss against the flux through
