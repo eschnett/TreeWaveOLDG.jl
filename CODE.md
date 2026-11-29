@@ -3110,8 +3110,9 @@ the discretization error, about `2·10⁻⁶` in the finest cube, the one at
 outer faces' error from the non-periodic data, at 1.5 times the speed of
 light, reaches the window's edge at about `t ≈ 40`, which covers M4's
 circle (`t ≈ 5` and a time to measure over) several times. M7's five
-orbits, `t ≈ 90`, need more: `INSPIRAL-PLAN.md` estimates seven levels,
-which is M7's to settle.
+orbits, `t ≈ 90`, would need seven levels; M7 runs them in the
+seven-patch ball instead, with the sphere at `R1 = 100`
+(`INSPIRAL-PLAN.md`'s M7).
 
 **The estimate.** The finest cube holds the source's ball and every
 particle's support, with a margin: for a window of `R₂ = 2.5` about a
@@ -3230,9 +3231,9 @@ retarded start's, which makes the force scatter by `1.5·10⁻² F_RR`
 (*far data that are the field* in [Particles in the
 ball](#particles-in-the-ball-1) under "Measured results"). Prescribed
 paths take the retarded field to the sphere. The inspiral, whose past
-path is not known, takes uniform motion's field or the retarded field
-of an assumed past; which is M7's choice (`INSPIRAL-PLAN.md`, "Left to
-settle later"). `ball_norm` and `ball_mean` place
+path is not known, takes the retarded field of an assumed past (M6b,
+[Initial data](#initial-data)), and so does M7. `ball_norm` and
+`ball_mean` place
 each node at its physical position, the patch from the fold's block
 tag, and weight it by `√g` from the problem's coefficient set, as
 `wave_norm` does; on a brick they are unchanged. `ball_mean` is the
@@ -3722,8 +3723,12 @@ movie](#the-movie-1) in "Measured results".
 
 `INSPIRAL.md`'s binary of "Parameters for a first run", as far as
 `INSPIRAL-PLAN.md`'s M6b takes it: the orbit, the force that holds it,
-the data, and the hand-over from the orbit to the forces. The warm-up and
-the release of "Initial data", steps 3 and 4, are M7's.
+the data, and the hand-over from the orbit to the forces. M7 replaces
+the warm-up and the release of "Initial data", steps 3 and 4, by the
+same hand-over from a past whose radius already shrinks at the
+inspiral's rate, step 4's radial velocity put into the past rather than
+into a release **(proposed)** (`INSPIRAL-PLAN.md`'s M7; `HISTORY.md`,
+"Settled later").
 
 **The binding force.** `NewtonianForce(G)`
 ([`src/predictor.jl`](src/predictor.jl)) is the instantaneous attraction
@@ -7918,7 +7923,8 @@ hand-over, `t = 15.71` to `31.42`, and to `t = 32` for the drifts:
   `dipole_ddot` at the orbit's mean separation (`−8.68·10⁻⁵`). The flux
   of the two charges is 0.964 of the dipole power at `v = 0.2`
   ([Diagnostics](#diagnostics)), and the energy's relation to `d` has
-  `O(v²)` terms too; not taken further, the flux balance being M7's.
+  `O(v²)` terms too; not taken further, the flux balance and a
+  next-order `ḋ` being M7's.
 - **The energy and the flux:** the orbit loses `3.288·10⁻⁶` per unit
   time; the grid's flux through the sphere at 4, averaged from
   `t = 19.7` to 32, short of an orbit, is `3.285·10⁻⁶` at `d/4` and
@@ -8239,7 +8245,7 @@ The quarter ball the owner suggested (2026-11-20), the half-spaces
 `x ≥ 0` and `z ≥ 0` with a reflection and a half-turn, would cut the
 mesh by four and, with the second particle the first's image, halve the
 solve; it would need the transfer to fold across both faces
-**(proposed)**, for M7.
+**(proposed)**, should M7 need `d/12` or finer.
 
 ### The breathing instability
 
@@ -9008,6 +9014,9 @@ TreeHydro's ([On a device](#on-a-device)).
   jumps across element faces, so that the dead band between the
   thresholds could be narrower (see the open question below).
 - The paper's modal filter (eq. 76), as a term in the right-hand side.
+  It would bring the sphere's under-resolved return from `(2R₁ − R₂)/2`
+  toward `2R₁ − R₂` at the cost of the energy's exact invariance; M7
+  runs without it, at `R1 = 100` (the owner, 2026-11-29).
 - A comparison with TreeWave's finite differences at equal cost: same
   number of points and same wall clock.
 - **(proposed)** A low-storage (2N) explicit Runge–Kutta method in
@@ -9045,7 +9054,7 @@ TreeHydro's ([On a device](#on-a-device)).
 - **(proposed)** A Laplacian of `Π_r` on the support's elements alone in
   the dynamic solve, in place of a whole `wave_rhs!` per stage ([The
   equations of motion](#the-equations-of-motion-1) under "Measured
-  results"); deferred to M7, where `d/12` and finer need it.
+  results"); deferred to M7, should it need `d/12` or finer.
 
 ## Open questions
 
@@ -9095,7 +9104,8 @@ TreeHydro's ([On a device](#on-a-device)).
   under "Measured results").
 - How to cure the dynamic binary's breathing instability above
   `q² ≈ 0.02`, which the movie's `q² = 0.2` needs ([The breathing
-  instability](#the-breathing-instability)). The loop runs through the
+  instability](#the-breathing-instability)); M7 runs at `q² = 0.005`
+  with the solved `ä` and needs none. The loop runs through the
   order-3 near field's `ä` term, which the solved `ä` writes into the
   source and the predictor's `a⃛` and `a⃜` do not follow. Candidates,
   none chosen **(proposed)**:
