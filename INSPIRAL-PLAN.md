@@ -8,7 +8,7 @@ below without links.
 
 **Status.** M0 to M5 are done; M6a is done (2026-11-20), merged with
 pull request #21; M6b is done (2026-11-27), merged with pull request
-#24; M7 is not started, its open choices settled (2026-11-29); of M8,
+#24; M7 is under way (2026-11-29) on `inspiral-m7-orbits`; of M8,
 M8a and M8b are done (2026-11-11), M8a's gate having passed, and M8c is
 done (2026-11-14), merged with pull request #15. M8d, data that are the
 field far from an accelerated particle, is done (2026-11-15), merged with
@@ -159,7 +159,7 @@ These hold for every milestone.
 | M5 | 5 | `inspiral-m5-labslice` | lab-slice re-expansion, the circle at `v = 0.2` | M4 |
 | M6a | 6, first half | `inspiral-m6a-solved` | the `a`, `ȧ`, `ä` solves, the predictor, one particle on an external force | M5 |
 | M6b | 6, second half | `inspiral-m6b` | the binary's initial data and diagnostics, the flux check, a short binary run | M6a |
-| M7 | 6, the rest | `inspiral-m7-orbits` | a past that already inspirals, five orbits, the next-order `ḋ`, the flux balance, the convergence series | M6b, M8 |
+| M7 | 6, the rest | `inspiral-m7-orbits` | a past that already inspirals, five orbits, `ḋ` to all orders in `v`, the flux balance, the convergence series | M6b, M8 |
 | M8a | — | `inspiral-m8a-sphere` | the radiative sphere's reflection against nested boxes; **gate** | — |
 | M8b | — | `inspiral-m8b-refined-ball` | refinement inside the ball's cube, the field alone | M8a |
 | M8c | 3 and 4, in the ball | `inspiral-m8c-ball` | the particles in the cube, the transfer through its affine map | M8b, TreeAMR's patch-aware `locate_point` |
@@ -229,8 +229,10 @@ instability" in "Measured results".
 
 ## M7: The binary's warm-up and orbits
 
-**Status:** not started; its open choices settled with the owner on
-2026-11-29 (`HISTORY.md`, "Settled later"). `INSPIRAL.md`: "Initial
+**Status:** under way (2026-11-29) on `inspiral-m7-orbits`, its open
+choices settled with the owner that day (`HISTORY.md`, "Settled
+later"). Done: `ḋ` to all orders in `v` and the radial frequency
+(`CODE.md`, "Diagnostics"). `INSPIRAL.md`: "Initial
 data" steps 3–4, validation step 6's flux balance, `ḋ` and phase
 convergence; "Expected accuracy".
 
@@ -258,19 +260,20 @@ estimate is in `HISTORY.md` ("Settled later").
   spin-up (`n = 4` over `Δ = 10`, joined at `−T = −30`); the shrinking
   radius and the angle that follows it must join with no jump below `a⃜`
   and far enough back that the joint's pulse never meets the particles
-  (`CODE.md`, "Assumed pasts"). Its `ḋ` is the next-order one below,
-  the leading order until that is derived.
-- **The next-order `ḋ`**, derived in the Wolfram Language under
-  `derivations/` and generated into Julia like the other closed forms:
-  the circular binary's inspiral rate to the order after the leading
-  one, from the flux of the two charges at that order (M6b's flux is
-  0.964 of the dipole power at `v = 0.2`), the orbital energy with the
-  velocity terms `orbit_diagnostics` has, and the relation between `Ω`
-  and `d` at that order. The derivation states what it leaves out and
-  how large that is at `v = 0.2` and `q² = 0.005`, which is the
-  tolerance below. It replaces the plan's comparison with the leading
-  order "to `O(v²)`", which at `v = 0.2` sets no sharp test: M6b's `ḋ`
-  is 0.931 of the leading order.
+  (`CODE.md`, "Assumed pasts"). Its `ḋ` is `circular_orbit`'s, below.
+- **`ḋ` to all orders in `v`** (done, 2026-11-29): `circular_orbit`
+  (`derivations/inspiral.wl`, `CODE.md`, "Diagnostics"), the flux of
+  the two charges summed over harmonics and the circular orbits of the
+  orbital energy's Lagrangian, exact but for the scalar interaction's
+  `κv⁴` terms, about `10⁻⁵` of the rate, and the adiabatic `(ḋ/d)/Ω`,
+  about `2·10⁻⁴`, which set the tolerance below. At `v = 0.2` the next
+  order alone would miss by 1.3 %, which is why it is not the next
+  order the owner first chose (`HISTORY.md`, "Settled later"). It
+  replaces the plan's comparison with the leading order "to `O(v²)`".
+- **The eccentricity at the radial frequency** (done, 2026-11-29):
+  `circular_orbit`'s `omega_r`, 2.1 % below `Ω` at `v = 0.2`. Fitted at
+  `Ω`, M6b's `ḋ` read 1.5 % low, its 0.931 of the leading order against
+  the formula's 0.9446 (`CODE.md`, "Diagnostics").
 - **Checkpoint and restart**: M6b's (`CODE.md`, "Initial data"), each
   rank's state, step and solve state with `Serialization`, resumed
   through SimLaunch's restart chain bit for bit. It is readable only by
@@ -299,8 +302,8 @@ It is done when:
   `dE_orb/dt`, with the velocity terms, against the flux through
   `R_ext` shifted back by `R_ext`, agrees to `10⁻³` per orbit at every
   resolution;
-- **`ḋ` matches the next-order formula** to the size of the first terms
-  it leaves out;
+- **`ḋ` matches `circular_orbit`'s** to a few `10⁻⁴`, the size of what
+  it leaves out, with `d(t)` fitted at the radial frequency;
 - **the phase converges** over the series;
 
 with the eccentricity and all of it recorded in `CODE.md`'s "Measured

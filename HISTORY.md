@@ -3507,7 +3507,19 @@ force's take-over, for M6b to take.
     `v = 0.2` sets no sharp test (M6b's `ḋ` is 0.931 of it). The
     proposal had been to accept a ratio to the leading order that stays
     constant to `10⁻³` over resolutions and time, and to derive the
-    correction only to explain it; the owner had it derived;
+    correction only to explain it; the owner had it derived. Started the
+    same day, the derivation showed that at `v = 0.2` the series in `v²`
+    converges too slowly for a next order to serve: two opposite
+    charges radiate `1 − 6v²/5 + 281v⁴/35 − …` of the dipole power, and
+    the rate is `1 − 17v²/10 + (302/35 + 3κ/4K)v⁴ − …` of the leading
+    order, so that the next order misses by 1.3 %. Taken to the owner,
+    who chose all orders in `v` instead (2026-11-29): the flux summed
+    over harmonics and the Lagrangian's circular orbits, `circular_orbit`
+    (`CODE.md`, "Diagnostics"). With it, M6b's flux and energy loss
+    agree with the formula to 0.1 %, and its `ḋ`, 0.931 of the leading
+    order against the formula's 0.9446, turned out to be its fit's: at
+    the orbital frequency, while the separation oscillates at the radial
+    one, 2.1 % lower, which reads the trend 1.5 % low;
   - **checkpoints** stay M6b's `Serialization`, readable only by the same
     Julia, and the plan's raw arrays with a TOML header are dropped;
   - **the quarter ball** is not part of M7 unless `d/12` or finer is

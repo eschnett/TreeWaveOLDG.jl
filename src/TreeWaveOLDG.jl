@@ -111,7 +111,7 @@ export SpringForce, DipoleDrag, NoForce, NewtonianForce, NoInteraction, spring_c
 
 # The binary's diagnostics
 export binding_constant, orbit_diagnostics, interaction_energy4, dipole_ddot,
-       eccentricity_fit
+       eccentricity_fit, circular_flux, circular_orbit
 
 # Waveforms
 export SphereExtraction, sphere_values, sphere_modes, sphere_gradients, sphere_flux,

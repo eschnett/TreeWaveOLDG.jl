@@ -608,6 +608,10 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   a point at `r` from the centre from `t ≈ (L/2 - r)/2` on ("Uniform
   motion"); on nested boxes it crosses the coarse levels at about 1.5
   times, from `t ≈ (L/2 - r)/1.5` on ("Nested boxes").
+- **Fit a binary's separation at its radial frequency,**
+  `circular_orbit(…).omega_r`, 2 % below the orbital one at `v = 0.2`:
+  at `Ω` the eccentricity's oscillation leaks into the trend, and M6b's
+  `ḋ` read 1.5 % low ("Diagnostics").
 - **Sample a particle's force every step when looking for anything
   smaller than an impulse.** A face crossing lasts `2ℓ` over the speed
   across the face, a few steps, and its impulse is tens to hundreds of

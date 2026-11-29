@@ -2013,9 +2013,11 @@ tolerance and `ℓ = 10⁻³` rule out `Float32` for it.
 The closed forms are derived in the Wolfram Language and generated into
 Julia:
 
-- `derivations/profile.wl`, `nearfield.wl`, `selfforce.wl` and
-  `labslice.wl` derive the profile's potentials, the near field and its
-  self-force, and the `t′²` term and the lab slice of orders 1–3, and assert
+- `derivations/profile.wl`, `nearfield.wl`, `selfforce.wl`,
+  `labslice.wl` and `inspiral.wl` derive the profile's potentials, the
+  near field and its self-force, the `t′²` term and the lab slice of
+  orders 1–3, and the circular binary's orbits, flux and radial frequency
+  ([Diagnostics](#diagnostics)), and assert
   every identity they rely on, so that a wrong derivation stops the
   script (`check` in `derivations/common.wl` exits with status 1).
 - `derivations/generate.wl` writes `src/particle_forms.jl`, which is not
@@ -3831,11 +3833,67 @@ not counted, and the remainder's force is not in `K`.
 `|d̈|²/12π` and the Newtonian energy `−K/2d`, correct to `O(v²)`:
 `−8.66·10⁻⁵` for the binary of [Initial data](#initial-data).
 
+**All orders in `v`.** At `v = 0.2` the `O(v²)` is several percent, and
+the series in `v²` converges slowly: the rate over the leading order is
+`1 − 17v²/10 + (302/35 + 3κ/4K)v⁴ − …`, so that the next order alone
+misses by 1.3 %. `circular_orbit(models, interaction, d)` sums it,
+from [`derivations/inspiral.wl`](derivations/inspiral.wl):
+
+- **The flux,** `circular_flux(Q₁, Q₂, Ω, v)`, is exact for a pair
+  turning rigidly. The far field of a scalar charge on a circle has the
+  harmonic `m` of amplitude `Q J_m(mv sin θ)/4πγR`, the retarded time's
+  Jacobian cancelling the Liénard–Wiechert denominator, and the second
+  charge, half an orbit behind, adds `(−1)^m`. So
+  `F = Ω²/(4πγ²) Σ m² (Q₁ + (−1)^m Q₂)² I_m(v)`, with
+  `I_m = ∫₀^π J_m(mv sin θ)² sin θ dθ = (1/mv)∫₀^{2mv} J_{2m}` a power
+  series in `v²` whose coefficients are closed forms. One charge gives
+  `γ⁴Q²a²/12π`, as the retarded field does ([The flux](#the-flux)); two
+  opposite ones give `1 − 6v²/5 + 281v⁴/35 − …` of the point dipole's,
+  `0.96396` at `v = 0.2`. The harmonic `m` falls like `(e²v²/4)^m`, and
+  the series is summed to the type's precision for `v ≤ 1/3`.
+- **The circular orbits** are those of the Lagrangian whose energy
+  `orbit_diagnostics` gives, `−Σ M/γ + K/d − (κ/d) V`, `κ = Q₁Q₂/4π`,
+  exact in the kinetic terms and Newton's force and to `O(κv²)` in the
+  scalar interaction. For equal masses, with `x = v²`:
+  `d = (K + 3κx/2)/(2Mγx)`, `E = 2M(1/γ − 1)`, and
+  `dE/dd = 8M²x²/(4K − 2Kx + 3κx²)`; then `ḋ = −F/(dE/dd)`. The forms
+  are generated into `particle_forms.jl`.
+- **What it leaves out:** the scalar interaction's `κv⁴` terms, about
+  `10⁻⁵` of the rate for the first run's binary, and the adiabatic
+  `(ḋ/d)/Ω`, about `2·10⁻⁴`; the conservative self-force and the
+  particle's finite size enter below that. `newtonian_binary`'s circle,
+  held by the predictor's boosted static field rather than the
+  Lagrangian, has its speed to `3·10⁻⁶` at `v = 0.2`.
+
+At M6b's binary, `d = 0.9988` and `G = 0.08204`, it gives
+`v = 0.20008`, a flux of `3.2860·10⁻⁶` against the grid's `3.285·10⁻⁶`
+through the sphere and the orbit's loss of `3.288·10⁻⁶` per unit time
+([The binary](#the-binary) under "Measured results"), and
+`ḋ = −8.2026·10⁻⁵`, 0.9446 of the leading order.
+
+**The radial frequency.** An eccentric orbit's separation oscillates at
+`Ω_r`, not `Ω`: about a circular orbit at fixed angular momentum the
+Lagrangian gives
+`(Ω_r/Ω)² = (1 − x)(2K + 3κx)²/((2K − κx)(2K − 3κx + 6κx²))`, `Ω/γ`
+without the scalar interaction, the relativistic periastron advance.
+At `v = 0.2` it is 2.1 % below `Ω`. `circular_orbit` gives it as
+`omega_r`, and `bin/binary.jl` records it at `t = 0` beside the rate
+(`Omega_r`, `ddotc`).
+
 **The eccentricity.** `eccentricity_fit(t, d, ω)` fits
 `d = c₀ + c₁t + c₂t² + A cos ωt + B sin ωt` by least squares and gives
 `e = √(A² + B²)/c₀`; over less than two orbits the trend's curvature and
 the oscillation cannot be told apart, and a fit over one orbit drops
-`c₂`, as the binary's below does.
+`c₂`, as the binary's below does. `ω` is the radial frequency. At the
+orbital one the misfit oscillation leaks into the trend: M6b's fits at
+`ω = 0.4006` over the orbit after the hand-over read `ḋ` 1.5 % low, the
+0.931 of the leading order in [The binary](#the-binary) against the
+formula's 0.9446. The Lagrangian's orbit with an energy loss at the
+measured flux, ramped in over one orbit with `n₂ = 4` as the hand-over
+is, fitted the same way, gives `−8.078·10⁻⁵`, beside M6b's
+`−8.0845·10⁻⁵`; fitted at `Ω_r` it gives the formula's rate to
+`2.5·10⁻⁴`, and at `Ω` over five orbits it is still 0.6 % low (Wolfram,
+2026-11-29).
 
 **The flux** `F(R) = −∮ Π ∂_rΦ dA` through spheres about a centre.
 `SphereExtraction(…; gradient = true)` keeps, beside the reading's
@@ -3983,8 +4041,9 @@ step is the field's right-hand side and the source.
   `PlaneExtraction` and `plane_values`, the field on a grid in a plane
   ([The movie](#the-movie)).
 - `derivations/`: the Wolfram Language derivations (`profile.wl`,
-  `nearfield.wl`, `selfforce.wl`, and `labslice.wl`, the `t′²` term of
-  `Φ_C` and M5's lab slice), each runnable alone with
+  `nearfield.wl`, `selfforce.wl`, `labslice.wl`, the `t′²` term of
+  `Φ_C` and M5's lab slice, and `inspiral.wl`, the circular binary's
+  rate to all orders in `v`), each runnable alone with
   `wolframscript -file` and asserting its identities, the generator
   `generate.wl`, and `common.wl`, which they load.
 - `bin/visualize2d.jl`, `bin/visualize_annulus.jl`, `bin/Project.toml`:
@@ -4617,9 +4676,15 @@ which took the workload past half an hour on GitHub's macOS runner.
 - `diagnostics_tests.jl`: on `newtonian_binary`'s circle the orbit's
   separation, frequency, phase, centre of mass and momentum are the
   circle's, and its energy `−K/2d` to `O(v²)`; `dipole_ddot` is the first
-  run's `−8.5·10⁻⁵` and zero for equal charges over mass; and the
-  eccentricity fit recovers an oscillation's amplitude about a falling,
-  curving trend. Seconds.
+  run's `−8.5·10⁻⁵` and zero for equal charges over mass;
+  `circular_flux` gives one charge's `γ⁴Q²a²/12π` to rounding, in
+  `BigFloat` to `10⁻⁷⁰`, and two opposite charges' `0.96396…` of the
+  dipole's at `v = 0.2`; `circular_orbit` gives M6b's binary's speed,
+  flux and rate as Wolfram does from the Bessel integrals, follows the
+  rate's series in `v` at small `v`, has `Ω_r = Ω/γ` but for the scalar
+  interaction's first order, and finds `newtonian_binary`'s circle and
+  its energy; and the eccentricity fit recovers an oscillation's
+  amplitude about a falling, curving trend. Seconds.
 - `prescribed_tests.jl`: the circle's and hyperbolic motion's `v`, `a`,
   `ȧ`, `ä`, `a⃛` and `a⃜` are the dual-number derivatives of their
   positions; along the exact circle at `v = 0.2` the order-3 source is
@@ -7045,7 +7110,8 @@ the viewer made the `.mp4` there (job 615249).
 | `d` | 1.000 | 0.972 | 0.910 | 0.839 | 0.766 | 0.713 |
 
 From `t = 20`, `d³` falls at 0.933 of the leading order
-`3d²ḋ = −Δq²K/2π`, as M6b's 0.931 and the loss rates of [The breathing
+`3d²ḋ = −Δq²K/2π`, as M6b's 0.931 (which its fit at the orbital
+frequency read 1.5 % low, [Diagnostics](#diagnostics)) and the loss rates of [The breathing
 instability](#the-breathing-instability). The release's eccentricity
 shows as an oscillation of `ḋ` about its trend of `1.6·10⁻³` rms,
 `2.6·10⁻³` at most, an eccentricity of about 0.6 %. Newton's solve takes
@@ -7920,11 +7986,14 @@ hand-over, `t = 15.71` to `31.42`, and to `t = 32` for the drifts:
 `2·10⁻⁵`.
 
 - **The inspiral is at the leading order to `O(v²)`:** `ḋ` is 0.931 of
-  `dipole_ddot` at the orbit's mean separation (`−8.68·10⁻⁵`). The flux
+  `dipole_ddot` at the orbit's mean separation (`−8.68·10⁻⁵`). That is
+  the fit's, at the orbital frequency rather than the radial one, which
+  reads it 1.5 % low; to all orders in `v` the rate is 0.9446 of the
+  leading order ([Diagnostics](#diagnostics)). The flux
   of the two charges is 0.964 of the dipole power at `v = 0.2`
   ([Diagnostics](#diagnostics)), and the energy's relation to `d` has
-  `O(v²)` terms too; not taken further, the flux balance and a
-  next-order `ḋ` being M7's.
+  `O(v²)` terms too, which `circular_orbit` sums; the flux balance is
+  M7's.
 - **The energy and the flux:** the orbit loses `3.288·10⁻⁶` per unit
   time; the grid's flux through the sphere at 4, averaged from
   `t = 19.7` to 32, short of an orbit, is `3.285·10⁻⁶` at `d/4` and

@@ -3,8 +3,9 @@
 #     $TREEWAVEOLDG_WOLFRAMSCRIPT -file derivations/generate.wl
 #
 # (CLAUDE.md, "Commands"). The derivations are derivations/profile.wl,
-# nearfield.wl, selfforce.wl and labslice.wl; CODE.md, "The particle",
-# "The near field" and "Prescribed paths" say what these functions are.
+# nearfield.wl, selfforce.wl, labslice.wl and inspiral.wl; CODE.md,
+# "The particle", "The near field", "Prescribed paths" and
+# "Diagnostics" say what these functions are.
 # Radial functions take q = |y|² and the particle size ℓ, and are per
 # unit charge.
 
@@ -2094,4 +2095,24 @@ end
 function self_potential_a2(Q, ℓ)
     T = typeof(ℓ)
     return _q(T, 2541, 193154) * Q^1 * ℓ^1 / T(π)
+end
+
+# The circular binary of equal masses M and binding constant K, with
+# κ = Q₁Q₂/4π, at speed v, x = v² and s = √(1 - x).
+# d: the separation of the circular orbit at speed v.
+function _circular_separation(M, K, κ, x, s)
+    T = typeof(x)
+    return (T(2) * K * s + T(3) * κ * x * s) / (T(4) * M * x)
+end
+
+# dE/dd: the orbital energy's slope along the circular orbits.
+function _circular_energy_slope(M, K, κ, x, s)
+    T = typeof(x)
+    return (T(8) * M^2 * x^2) / (T(-2) * K * x + T(4) * K + T(3) * κ * x^2)
+end
+
+# (Ω_r/Ω)²: the radial frequency's square over the orbit's.
+function _radial_ratio2(M, K, κ, x, s)
+    T = typeof(x)
+    return (T(-4) * K^2 * x + T(4) * K^2 + T(-12) * K * κ * x^2 + T(12) * K * κ * x + T(-9) * κ^2 * x^3 + T(9) * κ^2 * x^2) / (T(4) * K^2 + T(12) * K * κ * x^2 + T(-8) * K * κ * x + T(-6) * κ^2 * x^3 + T(3) * κ^2 * x^2)
 end

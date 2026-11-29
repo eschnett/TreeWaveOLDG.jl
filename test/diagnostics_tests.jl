@@ -1,6 +1,7 @@
-# The binary's diagnostics (INSPIRAL-PLAN.md, M6b): its orbit, energy and
-# centre of mass from the particles' state, the leading-order inspiral,
-# and the eccentricity fit, each held to an orbit known in closed form.
+# The binary's diagnostics (INSPIRAL-PLAN.md, M6b and M7): its orbit,
+# energy and centre of mass from the particles' state, the inspiral at the
+# leading order and to all orders in `v`, and the eccentricity fit, each
+# held to an orbit known in closed form.
 
 using LinearAlgebra: norm
 using StaticArrays: SVector
@@ -100,6 +101,69 @@ end
     @test round(dipole_ddot(ms, f, 1.0); sigdigits=2) == -8.5e-5
     @test dipole_ddot((ms[1], ms[1]), f, 1.0) == 0
     @test binding_constant((ms[1], ms[1]), NoInteraction()) ≈ q^2 / 4π rtol = 1e-15
+end
+
+@testset "The flux of a turning pair is the sum over its harmonics" begin
+    # Guards `circular_flux` (`derivations/inspiral.wl`): one charge alone
+    # radiates `γ⁴Q²a²/12π` (CODE.md, "The flux"), which every harmonic
+    # contributes to, and two opposite charges `0.96395…` of the point
+    # dipole's at `v = 0.2`, the value of the Bessel integrals in Wolfram.
+    # A wrong coefficient, a dropped `1/γ²` or a harmonic cut short breaks
+    # one of them; past `v = 1/3` the series' terms grow and it refuses.
+    for v in (0.05, 0.2, 1 / 3)
+        Ω = 0.4
+        γ⁴ = 1 / (1 - v^2)^2
+        @test circular_flux(1.0, 0.0, Ω, v) ≈ γ⁴ * (Ω * v)^2 / 12π rtol = 4e-15
+    end
+    v = big(1) / 5
+    exact = v^2 / 12big(π) / (1 - v^2)^2
+    @test abs(circular_flux(big(1), big(0), big(1), v) / exact - 1) < 1e-70
+    q = sqrt(0.005)
+    dipole = (2q * 0.2 * 0.4)^2 / 12π
+    @test circular_flux(q, -q, 0.4, 0.2) / dipole ≈ 0.96395750645838311132 rtol = 4e-16
+    @test circular_flux(Float32(q), Float32(-q), 0.4f0, 0.2f0) isa Float32
+    @test_throws ArgumentError circular_flux(q, -q, 1.0, 0.34)
+end
+
+@testset "The circular orbit's inspiral holds every order in v" begin
+    # Guards `circular_orbit` (`derivations/inspiral.wl`): at M6b's binary
+    # its rate and flux are those of the Bessel integrals and the circular
+    # orbits evaluated in Wolfram; at small `v` its rate over the leading
+    # order follows `1 - 17v²/10 + (302/35 + 3κ/4K)v⁴`; its energy is
+    # `orbit_diagnostics`' on `newtonian_binary`'s circle, whose speed it
+    # finds to the `O(κv²)` by which the predictor's boosted static field
+    # differs from the Lagrangian; and `Ω_r` is `Ω/γ` but for the scalar
+    # interaction. Unequal masses are refused.
+    q = sqrt(0.005)
+    ms = (ParticleModel(; Q=q, ℓ=1e-3, M=1.0), ParticleModel(; Q=-q, ℓ=1e-3, M=1.0))
+    f = NewtonianForce(0.08204)
+    o = circular_orbit(ms, f, 0.9988)
+    @test o.v ≈ 0.20007991215524030858 rtol = 1e-15
+    @test o.flux ≈ 3.2859782909181977135e-6 rtol = 1e-14
+    @test o.ddot ≈ -8.2025969464704114382e-5 rtol = 1e-14
+    @test o.ddot / dipole_ddot(ms, f, 0.9988) ≈ 0.94463782694237067689 rtol = 1e-14
+    @test o.omega ≈ 2o.v / 0.9988 rtol = 1e-15
+    @test 0.979 < o.omega_r / o.omega < 0.9795
+    K = binding_constant(ms, f)
+    ε = -q^2 / 4π / K
+    for d in (40.0, 60.0)
+        od = circular_orbit(ms, f, d)
+        series = 1 - 17od.v^2 / 10 + (302 / 35 + 3ε / 4) * od.v^4
+        @test abs(od.ddot / dipole_ddot(ms, f, d) - series) < 30 * od.v^6
+        # The scalar interaction's first order is `(5κ/2K) v²`.
+        first = sqrt(1 - od.v^2) * (1 - 5ε * od.v^2 / 2)
+        @test od.omega_r / od.omega ≈ first rtol = 4ε^2
+    end
+    for v in (0.05, 0.2)
+        fv, motion = newtonian_binary(ms, 1.0, v)
+        trs = motion.path(0.0)
+        oc = circular_orbit(ms, fv, 1.0)
+        @test oc.v ≈ v rtol = 1e-4 * v^2
+        @test oc.energy ≈ orbit_diagnostics(ms, fv, map(tr -> tr.z, trs),
+                                            map(tr -> tr.v, trs)).energy rtol = 1e-5
+    end
+    heavy = (ms[1], ParticleModel(; Q=-q, ℓ=1e-3, M=2.0))
+    @test_throws ArgumentError circular_orbit(heavy, f, 1.0)
 end
 
 @testset "The eccentricity fit finds the oscillation about a secular trend" begin

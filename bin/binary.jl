@@ -93,6 +93,8 @@
 #   `report_seconds` is the last report's, these rows' own cost.
 #
 # At `t = 0` also `G`, `K`, the leading-order `ddot0` (`dipole_ddot`),
+# the circular orbit's `ddotc` to all orders in `v` and its radial
+# frequency `Omega_r`, at which to fit the eccentricity (`circular_orbit`),
 # `nodes`, `steps`, `dt`, `ranks` and `setup_seconds`.
 #
 # With `--mpi` it runs over MPI under `mpiexec`, in an environment that
@@ -188,6 +190,9 @@ function binary_evolve(backend)
     emit(tag..., 0.0, "G", f.G)
     emit(tag..., 0.0, "K", binding_constant(ms, f))
     emit(tag..., 0.0, "ddot0", dipole_ddot(ms, f, d0))
+    orbit0 = circular_orbit(ms, f, d0)
+    emit(tag..., 0.0, "ddotc", orbit0.ddot)
+    emit(tag..., 0.0, "Omega_r", orbit0.omega_r)
     emit(tag..., 0.0, "Omega", Ω)
     emit(tag..., 0.0, "onset", onset)
     emit(tag..., 0.0, "ell", ℓ)
