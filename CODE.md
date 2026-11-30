@@ -8138,9 +8138,9 @@ orbital energy lost against `∫P dt`:
 **Which `ä` the forces should read.** With the predicted `ä` the
 source takes one `ä` and the forces in the equation of motion another,
 the solved one. `jobs/addot_mismatch.jl` (Symmetry, study
-`twoldg-d230e36`, job 620635, 2026-11-29, and `twoldg-470f994`, job
-621912, 2026-11-30) measures what each choice costs, with no solve in
-the loop. `bin/addot_mismatch.jl` runs the binary's prescribed circle
+`twoldg-d230e36`, job 620635, 2026-11-29, `twoldg-470f994`, job
+621912, and `twoldg-4625bc5`, job 621954, 2026-11-30) measures what
+each choice costs, with no solve in the loop. `bin/addot_mismatch.jl` runs the binary's prescribed circle
 (`d = 1`, `v = 0.2`, `q² = 0.005`) twice side by side from the
 circle's retarded field, to `t = 12`. With the standard window the grid
 is four nested cubes at `w0 = 4`. With the wide window, `2.5–5`, it is
@@ -8148,13 +8148,20 @@ three at `w0 = 8`, the same box, so that the window's ball stays on the
 finest level.
 
 One run writes the source with the path's jets. The other misstates its
-`ä` by `|δä| = ε|ä|`, with rates consistent with it, as a predictor's
-are:
+`ä` by `|δä| = ε|ä|`:
 
 - along `ä` (`--direction=a`): `ä`, `a⃛` and `a⃜` scaled by `1 + ε`,
   so that `δä = −εä`;
 - along `ȧ` (`--direction=adot`): `εΩ` times `ȧ`, `ä` and `a⃛` added
-  to them, so that `δä = −εΩȧ`.
+  to them, so that `δä = −εΩȧ`;
+- in the pattern of the predictor's missing drag (`--direction=drag`):
+  `εΩ`, `4εΩ` and `13.5εΩ` times `ȧ`, `ä` and `a⃛` added to them, so
+  that `δä = −εΩȧ` again, with `a⃛` and `a⃜` off by 4 and 13.5 times
+  as much of themselves, as the predictor's are ("The predictor's
+  drag" below).
+
+In the first two the rates stay consistent with `ä`, so `σ` has no part
+through `∂Ψ/∂ä`; in the third it has.
 
 The paths are the same, so the first run's force is the right one.
 
@@ -8166,7 +8173,7 @@ The paths are the same, so the first run's force is the right one.
 
 The table gives particle 1's forces along `δä`'s own direction: along
 the acceleration for `δä` along `ä`, along `v` for `δä` along `ȧ`. They
-are in units of the radiation reaction per unit `ε`, as means from
+are in units of the radiation reaction `(q²/12π)|ȧ|`, as means from
 `t = 4` to 12, or from 6 with the wide window. Particle 2's are the
 same, and `ε = −1` gives `ε = 1`'s rows negated to seven digits. A run
 took 16 minutes on a node at `d/2`, 49 at `d/4` and 24 with the wide
@@ -8179,6 +8186,9 @@ window.
 | `ä` | standard | 0.25 | `d/2` | −0.080 | −0.208 | −0.128 | −0.0055 |
 | `ȧ` | standard | 1 | `d/2` | −0.158 | −0.778 | −0.621 | +0.023 |
 | `ȧ` | wide | 1 | `d/2` | −0.158 | −1.426 | −1.269 | +0.226 |
+| drag | standard | 1 | `d/2` | −0.119 | −0.110 | +0.009 | −0.020 |
+| drag | standard | 0.25 | `d/2` | −0.030 | −0.028 | +0.002 | −0.005 |
+| drag | wide | 1 | `d/2` | −0.119 | +4.467 | +4.586 | −1.928 |
 
 `across` is the component along the other direction, `v` or the
 acceleration, the same for both readings, since `dF` has none there.
@@ -8201,30 +8211,46 @@ acceleration, the same for both readings, since `dF` has none there.
   `0.78` along `ȧ` when the forces read the actual `ä`, and `0.52` and
   `0.62` when they read the source's. With the wide window it is 1.43
   and 1.27 along `ȧ`. The two readings differ by `dF`, which is half as
-  large along `ȧ` as along `ä`.
+  large along `ȧ` as along `ä`. In the drag pattern the standard
+  window's error is `0.110 δä/ä` reading the actual `ä` and `0.009`
+  reading the source's; with the wide window the two are alike, 4.47
+  and 4.59, and the actual `ä` is the nearer by `dF`.
 - **It is `σ`'s error, not the grid's.** `d/2` and `d/4` agree to
-  0.5 %, and the error is linear in `ε` to three digits.
-- **The predictor's bias costs about half a percent along the orbit
-  through its `ä`.** The solved `ä` departs from the predictor's by
-  `−0.035q²` of `|ä|` toward `ȧ`, against about `0.005q²` along `ä`
-  ("The predictor with the potential" below). That is `ε = 0.035q²`
-  along `ȧ`, and the coefficients above make it a drag of
-  `0.78 · 0.035q²` of the radiation reaction when the forces read the
-  solved `ä`, and `0.62 · 0.035q²` when they read the predictor's. At
-  `q² = 0.2` that is 0.54 % and 0.43 %, and with the wide window about
-  1.0 % and 0.9 %. The earlier estimate, 0.6 % and 0.36 %, took the
-  coefficients along `ä` and assumed they turn with `δä`. That holds
+  0.5 %, and the error is linear in `ε` to three digits, in the drag
+  pattern too, where `a⃜` is off by 13.5 times itself.
+- **The predictor's `a⃛` and `a⃜` cancel its `ä` in the standard window
+  and swamp it in the wide one.** Along `ȧ` with consistent rates the
+  error is a drag (−0.78 and −1.43 along `v`). With the predictor's
+  rates, `σ`'s part through `∂Ψ/∂ä` takes it to −0.110 in the standard
+  window and turns it to a push of +4.47 in the wide one. A model of
+  `σ`'s three parts, through `∂Ψ/∂a`, `∂Ψ/∂ȧ` and `∂Ψ/∂ä`, without a
+  grid (the scalar particles' paper's) gives `Fsig` +0.007 and across
+  −0.02 in the standard window, and +4.0 and −1.7 in the wide one: it
+  leaves out most terms of order `v²` and is 10 to 15 % short there.
+- **What the predictor's bias costs.** The solved `ä` departs from the
+  predictor's by `−0.035q²` of `|ä|` toward `ȧ`, against about
+  `0.005q²` along `ä` ("The predictor with the potential" below), and
+  its `a⃛` and `a⃜` by `−0.14q²` and `−0.45q²`: the drag pattern at
+  `ε = 0.035q²`. At `q² = 0.2` it moves the force along `v` by
+  `−8·10⁻⁴` of the radiation reaction in the standard window when the
+  forces read the solved `ä`, and by `6·10⁻⁵` when they read the
+  predictor's; in the wide window by +3.1 % and +3.2 %, a push. Through
+  its `ä` alone, the rows along `ȧ` would have made it a drag of 0.54 %
+  and 0.43 % in the standard window and about 1.0 % and 0.9 % in the
+  wide one; the earlier estimate, 0.6 % and 0.36 %, took the
+  coefficients along `ä` and assumed they turn with `δä`, which holds
   for `Dgrid` to 7 %, but not for `Fsig` or `dF`.
-- **The drag runs disagree** **(open)**. Taking the bias out with the
-  predictor's drag ("The predictor's drag" below) should then have
-  lowered the standard window's `F_t`/dip at `q² = 0.2` by about
-  0.5 %. It moved by `2·10⁻⁴`. With the wide window it should have
-  fallen by about 1 %, and it rose by 2.1 %. The drag also moves the
-  predictor's `a⃛` and `a⃜`, by 4 and 13 times as much of themselves
-  (`−0.14q²`, `−0.45q²`), where this test moves them with `ä` in
-  proportion. Their part of `σ` may offset `ä`'s. So these coefficients
-  give the cost of the bias's `ä`, not of the whole bias, and the whole
-  is not measured.
+- **It accounts for the predictor's drag runs.** `F_t`/dip is in units
+  of the dipole's force `P/2v`, twice the radiation reaction of one
+  particle, so an error `Xε` moves it by `Xε/2`. The drag takes `β` up
+  by `6.8·10⁻³` at `q² = 0.2` and `1.7·10⁻³` at 0.05 ("The predictor's
+  drag" below), and `Dgrid` makes the wide window's `F_t`/dip rise by
+  0.015 and 0.0038. It rose by 0.019 and 0.0043. In the standard window
+  it predicts −0.0004 at 0.2, and it moved by +0.0002, in the noise.
+  So with the solve in the loop the shift is 1.1 to 1.3 times this
+  test's, which leaves out how the orbit answers it. An earlier reading
+  of these runs found them to disagree: it took the coefficients of `ä`
+  alone and compared them with `F_t`/dip without the factor 2.
 
 **Two cures side by side.** `jobs/cures.jl` (Symmetry, 2026-11-24, study
 `twoldg-76d6e08`, jobs 610103 to 610110) runs the same binary two more
@@ -8500,8 +8526,11 @@ logs hold the energy with its velocity terms. Without → with the drag:
   the standard window's, from 0.5 % and 2.6 %; its `d(20)` comes to
   `2.6·10⁻⁴` of the standard window's, from `1.4·10⁻³`. So the wide
   window's lean on the predictor was its `a⃛` and `a⃜` (and `ä`) without
-  the radiation reaction. The 0.5 % left at 0.2, about `−0.025q²`, is
-  not explained **(open)**.
+  the radiation reaction. With the motion prescribed, the same error
+  pushes the wide window's force along `v` by `+4.47ε` and leaves the
+  standard window's nearly alone (the breathing instability's "Which
+  `ä` the forces should read"). The 0.5 % left at 0.2, about
+  `−0.025q²`, is not explained **(open)**.
 - **The standard window does not notice it:** its loss rate is the same
   to `10⁻⁴`, `F_t`/dip to `2·10⁻⁴` and `d(20)` to `7·10⁻⁶`; likely
   because its window is closer to the particles, where the higher
@@ -8762,8 +8791,13 @@ TreeHydro's ([On a device](#on-a-device)).
   near field of `ä − ä_source`, and `σ` leaves the force off along
   `δä` by `0.52 δä/ä` of the radiation reaction when it reads the
   source's `ä`, and by `0.84 δä/ä` when it reads the solved one; along
-  `ȧ` by 0.62 and 0.78. Through its `ä` the bias toward `ȧ` then costs
-  a drag of 0.43 % or 0.54 % of the radiation reaction at `q² = 0.2`.
-  But the predictor's drag, which takes the bias out, moved the
-  standard window's force by `2·10⁻⁴`. What offsets the `ä` part, and
-  what the loop model makes of the term, are not known **(open)**.
+  `ȧ` by 0.62 and 0.78. In the predictor's own pattern, its `a⃛` and
+  `a⃜` off by 4 and 13.5 times as much of themselves as its `ä`, their
+  part of `σ` cancels `ä`'s in the standard window, to `0.110 δä/ä`
+  reading the solved `ä` and `0.009` reading the source's, and swamps
+  it in the wide one, to a push of 4.47 and 4.59. At `q² = 0.2` that is
+  `8·10⁻⁴` and `6·10⁻⁵` of the radiation reaction in the standard
+  window, and the predictor's drag runs move by 1.1 to 1.3 times what
+  it predicts. So with the standard window either reading costs less
+  than `10⁻³`; what the loop model makes of the term is not known
+  **(open)**.

@@ -49,7 +49,10 @@
 # goes to about `−dF` (plus what the window's edge adds) within a light
 # crossing of the window, and the actual `ä` is the one to read. Neither
 # holds: along `ä`, `Fsig` settles at about `1.6 dF`, and along `ȧ` at
-# about `3.9 dF` ("Which `ä` the forces should read" in `CODE.md`).
+# about `3.9 dF`. In the drag pattern the parts of `σ` through `a⃛` and
+# `a⃜` nearly cancel `ä`'s with the standard window (`Fsig ≈ −0.08 dF`)
+# and swamp them with the wide one (`Fsig ≈ −38 dF`) ("Which `ä` the
+# forces should read" in `CODE.md`).
 #
 # Prints a header row, then one tab-separated row per quantity:
 #

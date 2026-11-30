@@ -2168,6 +2168,23 @@ patches.
   `2·10⁻⁴`, and the wide window's the other way. So the numbers give the
   cost of the bias's `ä` alone, and what offsets it is open. `CODE.md`,
   "Which `ä` the forces should read".
+- 2026-11-30, later: the session writing the scalar particles' paper
+  modelled `σ` without a grid and put the offset down to the predictor's
+  `a⃛` and `a⃜`, which miss by 4 and 13.5 times as much of themselves as
+  its `ä` does; it asked for a run in that pattern. The owner had it
+  committed and submitted: `--direction=drag` (study `twoldg-4625bc5`,
+  job 621954), in both windows and at `ε = 1` and 0.25. Their part of
+  `σ` cancels `ä`'s in the standard window, to `−0.110 δä/ä` reading the
+  solved `ä` and `+0.009` reading the source's, and in the wide one
+  turns the drag into a push of 4.47 and 4.59, within 15 % of the model.
+  The paper's session also found that the comparison with the drag runs
+  had left out a factor 2: `F_t`/dip is in units of the dipole's force,
+  twice one particle's radiation reaction. With both corrections the
+  drag runs move by 1.1 to 1.3 times what this test predicts, and the
+  disagreement is gone. The bullet that recorded it, and the estimate of
+  0.54 % and 0.43 % as the bias's cost, became the cost of its `ä` alone
+  beside the whole pattern's. `CODE.md`, "Which `ä` the forces should
+  read".
 - 2026-11-21: Erik Schnetter asked for the movie again with M6b's binary
   inspiralling under its forces in place of the forced circle. At M6b's
   `q² = 0.005` the orbit would take `t ≈ 2500` to shrink to `d = 0.7`,
