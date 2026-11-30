@@ -6,7 +6,7 @@
 #
 #     julia -t N,0 --project=. bin/addot_mismatch.jl [--hdiv=2] [--levels=3] \
 #         [--w0=4] [--order=3] [--tend=6] [--cfl=0.5] [--v=0.2] [--d=1] \
-#         [--q2=0.005] [--ell=1e-3] [--eps=1] [--direction=a|adot] \
+#         [--q2=0.005] [--ell=1e-3] [--eps=1] [--direction=a|adot|drag] \
 #         [--window=1.25,2.5] [--fevery=1]
 #
 # Two runs of the binary's prescribed circle (`binary_circular_motion`,
@@ -23,8 +23,13 @@
 # as the predictor's are: the source then misstates only how `ȧ` changes,
 # as a closure's source does with the predictor's `ä`. Its total field
 # obeys the field equation with the extra source
-# `σ = W(∂ₜ² − 𝒟²)Ψ̂ ≈ W ∂Ψ/∂a·(ä − ä_B)`. The wide window, `2.5,5`,
-# needs a finest cube that holds its ball, `--w0=8`.
+# `σ = W(∂ₜ² − 𝒟²)Ψ̂ ≈ W ∂Ψ/∂a·(ä − ä_B)`. With `--direction=drag` the
+# three take `eps Ω`, `4 eps Ω` and `13.5 eps Ω` times `ȧ`, `ä` and `a⃛`,
+# the pattern of the predictor's missing drag (`−0.035q²`, `−0.14q²`,
+# `−0.45q²` in "The predictor's drag" in `CODE.md`). Their rates are then
+# not each other's, as the predictor's are not the motion's, and `σ`
+# gains the parts through `∂Ψ/∂ä`. The wide window, `2.5,5`, needs a
+# finest cube that holds its ball, `--w0=8`.
 #
 # The particles' paths are the same in both runs, so the force each
 # should feel is run A's, `F_A = grid_A + cf(J)`, with `cf` the own and
@@ -64,17 +69,21 @@ using LinearAlgebra: dot, norm
 
 include(joinpath(@__DIR__, "prescribed.jl"))   # `box`, `OFFSET`, `option`, `emit`
 
-# A path whose `ä` and its rates are `s` times another path's plus `k`
-# times its `ȧ`, `ä` and `a⃛`, so that they stay each other's rates.
+# A path whose `ä`, `a⃛` and `a⃜` are `s` times another path's plus `k₀`,
+# `k₁` and `k₂` times its `ȧ`, `ä` and `a⃛`. With `k₀ = k₁ = k₂` they stay
+# each other's rates.
 struct MisstatedJets{P,T}
     path::P
     s::T
-    k::T
+    k₀::T
+    k₁::T
+    k₂::T
 end
 
 (p::MisstatedJets)(t) =
-    map(j -> Trajectory(; z=j.z, v=j.v, a=j.a, ȧ=j.ȧ, ä=p.s * j.ä + p.k * j.ȧ,
-                        a⃛=p.s * j.a⃛ + p.k * j.ä, a⃜=p.s * j.a⃜ + p.k * j.a⃛), p.path(t))
+    map(j -> Trajectory(; z=j.z, v=j.v, a=j.a, ȧ=j.ȧ, ä=p.s * j.ä + p.k₀ * j.ȧ,
+                        a⃛=p.s * j.a⃛ + p.k₁ * j.ä, a⃜=p.s * j.a⃜ + p.k₂ * j.a⃛),
+        p.path(t))
 
 # The own and the other particle's closed-form forces on each particle
 # along the jets `trs`.
@@ -106,7 +115,8 @@ function main_mismatch()
     ℓ = parse(Float64, option("ell", "1e-3"))
     ε = parse(Float64, option("eps", "1"))
     direction = option("direction", "a")
-    direction in ("a", "adot") || error("--direction is a or adot, got $direction")
+    direction in ("a", "adot", "drag") ||
+        error("--direction is a, adot or drag, got $direction")
     window = option("window", "1.25,2.5")
     R₁, R₂ = parse.(Float64, split(window, ","))
     fevery = parse(Int, option("fevery", "1"))
@@ -121,11 +131,14 @@ function main_mismatch()
     base = binary_circular_motion(o, d / 2, v).path
     w = Window(o, R₁, R₂; continuity=P + 1)
     Ω = 2v / d
-    s, k = direction == "a" ? (1 + ε, 0.0) : (1.0, ε * Ω)
+    s, k₀, k₁, k₂ = direction == "a" ? (1 + ε, 0.0, 0.0, 0.0) :
+                    direction == "adot" ? (1.0, ε * Ω, ε * Ω, ε * Ω) :
+                    (1.0, ε * Ω, 4ε * Ω, 13.5ε * Ω)
     # Both runs share the wave problem: every right-hand side scatters
     # into its field sets anew.
     pA = InspiralProblem(wave, ms, w, Prescribed(base); order)
-    pB = InspiralProblem(wave, ms, w, Prescribed(MisstatedJets(base, s, k)); order)
+    pB = InspiralProblem(wave, ms, w, Prescribed(MisstatedJets(base, s, k₀, k₁, k₂));
+                         order)
     # The retarded field of the circle in the whole box.
     retarded = Window(c, L, 1.2L; continuity=4)
     dt = oldg_timestep(wave; cfl)

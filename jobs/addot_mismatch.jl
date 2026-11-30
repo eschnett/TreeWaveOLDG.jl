@@ -16,6 +16,11 @@
 # - `adot-wide-h2`: the same with the wide window, `2.5–5`, on three
 #   cubes at `w0 = 8` (the same box), so that the window's ball stays on
 #   the finest level;
+# - `drag-h2`, `drag-wide-h2`: `eps = 1` in the pattern of the
+#   predictor's missing drag (`--direction=drag`), in both windows, as
+#   `adot-h2` and `adot-wide-h2`; `drag025-h2`, `eps = 0.25` with the
+#   standard window, whether it is linear when `a⃜` misses by 13.5
+#   times itself;
 # - `smoke`: two levels at `d/2` to `t = 0.25`; `smoke-wide`, the same
 #   along `−ȧ` with the wide window at `w0 = 8`.
 #
@@ -40,4 +45,7 @@ aw = "bin/addot_mismatch.jl --levels=3 --w0=8 --window=2.5,5 --tend=12 --fevery=
         (label = "smoke-wide",
          cmd = "bin/addot_mismatch.jl --hdiv=2 --levels=2 --w0=8 --window=2.5,5 --direction=adot --tend=0.25 --fevery=4"),
         (label = "adot-h2", cmd = "$am --hdiv=2 --eps=1 --direction=adot"),
-        (label = "adot-wide-h2", cmd = "$aw --hdiv=2 --eps=1 --direction=adot")])
+        (label = "adot-wide-h2", cmd = "$aw --hdiv=2 --eps=1 --direction=adot"),
+        (label = "drag-h2", cmd = "$am --hdiv=2 --eps=1 --direction=drag"),
+        (label = "drag-wide-h2", cmd = "$aw --hdiv=2 --eps=1 --direction=drag"),
+        (label = "drag025-h2", cmd = "$am --hdiv=2 --eps=0.25 --direction=drag")])
