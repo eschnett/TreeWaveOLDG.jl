@@ -2152,6 +2152,22 @@ patches.
   the orbit this `δä`, which lies along `ä`, does not tell the two
   apart. `CODE.md`, "Which `ä` the forces should read" under "The
   breathing instability". The proposal itself is not decided.
+- 2026-11-30: from the radial coefficients the write-up had estimated
+  what the predictor's bias toward `ȧ` costs along the orbit at
+  `q² = 0.2`: 0.6 % of the radiation reaction when the forces read the
+  solved `ä`, and 0.36 % when they read the predictor's. The owner asked
+  to confirm or cut the two, with runs along `ȧ` in both windows.
+  `bin/addot_mismatch.jl` gained `--direction=adot` and `--window`
+  (study `twoldg-470f994`, job 621912). Along `ȧ` the coefficients are
+  0.78 and 0.62, so the numbers become 0.55 % and 0.43 %. The first
+  estimate held for the solved `ä`, not for the predictor's, since the
+  error does not simply turn with `δä`. The wide window doubles both
+  readings' error, and the time it takes to settle, which points to
+  where the window cuts `σ` off. But the predictor's drag, which takes
+  the bias out, had moved the standard window's force by only
+  `2·10⁻⁴`, and the wide window's the other way. So the numbers give the
+  cost of the bias's `ä` alone, and what offsets it is open. `CODE.md`,
+  "Which `ä` the forces should read".
 - 2026-11-21: Erik Schnetter asked for the movie again with M6b's binary
   inspiralling under its forces in place of the forced circle. At M6b's
   `q² = 0.005` the orbit would take `t ≈ 2500` to shrink to `d = 0.7`,

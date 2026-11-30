@@ -8137,16 +8137,26 @@ orbital energy lost against `∫P dt`:
 
 **Which `ä` the forces should read.** With the predicted `ä` the
 source takes one `ä` and the forces in the equation of motion another,
-the solved one. `jobs/addot_mismatch.jl` (Symmetry, 2026-11-29, study
-`twoldg-d230e36`, job 620635) measures what each choice costs, with no
-solve in the loop. `bin/addot_mismatch.jl` runs the binary's prescribed
-circle (`d = 1`, `v = 0.2`, `q² = 0.005`, the standard window) twice
-side by side on four nested cubes at `w0 = 4`, from the circle's
-retarded field, to `t = 12`. One run writes the source with the path's
-jets. The other writes it with `ä`, `a⃛` and `a⃜` scaled by `1 + ε`, so
-that its `ä` misses by `δä = −εä` with rates consistent with it, as a
-predictor's does. The paths are the same, so the first run's force is
-the right one.
+the solved one. `jobs/addot_mismatch.jl` (Symmetry, study
+`twoldg-d230e36`, job 620635, 2026-11-29, and `twoldg-470f994`, job
+621912, 2026-11-30) measures what each choice costs, with no solve in
+the loop. `bin/addot_mismatch.jl` runs the binary's prescribed circle
+(`d = 1`, `v = 0.2`, `q² = 0.005`) twice side by side from the
+circle's retarded field, to `t = 12`. With the standard window the grid
+is four nested cubes at `w0 = 4`. With the wide window, `2.5–5`, it is
+three at `w0 = 8`, the same box, so that the window's ball stays on the
+finest level.
+
+One run writes the source with the path's jets. The other misstates its
+`ä` by `|δä| = ε|ä|`, with rates consistent with it, as a predictor's
+are:
+
+- along `ä` (`--direction=a`): `ä`, `a⃛` and `a⃜` scaled by `1 + ε`,
+  so that `δä = −εä`;
+- along `ȧ` (`--direction=adot`): `εΩ` times `ȧ`, `ä` and `a⃛` added
+  to them, so that `δä = −εΩȧ`.
+
+The paths are the same, so the first run's force is the right one.
 
 - Forces that read the actual `ä`, as `dynamic_residual` does, are off
   by `Dgrid`: the second run's grid force less the first's.
@@ -8154,44 +8164,67 @@ the right one.
   Here `dF` is the own and the other particle's closed forms with the
   actual `ä`, less the same with the source's.
 
-The table gives particle 1's forces, along its acceleration, in units
-of the radiation reaction per unit `ε`, as means from `t = 4` to 12.
-Particle 2's are the same. `ε = −1` gives `ε = 1`'s rows negated to
-seven digits. A run took 16 minutes on a node at `d/2` and 49 at `d/4`.
+The table gives particle 1's forces along `δä`'s own direction: along
+the acceleration for `δä` along `ä`, along `v` for `δä` along `ȧ`. They
+are in units of the radiation reaction per unit `ε`, as means from
+`t = 4` to 12, or from 6 with the wide window. Particle 2's are the
+same, and `ε = −1` gives `ε = 1`'s rows negated to seven digits. A run
+took 16 minutes on a node at `d/2`, 49 at `d/4` and 24 with the wide
+window.
 
-| `ε` | `hₑ` | `dF` | `Dgrid` | `Fsig` | both, along `v` |
-|---|---|---|---|---|---|
-| 1 | `d/2` | −0.319 | −0.833 | −0.514 | −0.022 |
-| 1 | `d/4` | −0.319 | −0.835 | −0.516 | −0.022 |
-| 0.25 | `d/2` | −0.080 | −0.208 | −0.128 | −0.0055 |
+| `δä` along | window | `ε` | `hₑ` | `dF` | `Dgrid` | `Fsig` | across |
+|---|---|---|---|---|---|---|---|
+| `ä` | standard | 1 | `d/2` | −0.319 | −0.833 | −0.514 | −0.022 |
+| `ä` | standard | 1 | `d/4` | −0.319 | −0.835 | −0.516 | −0.022 |
+| `ä` | standard | 0.25 | `d/2` | −0.080 | −0.208 | −0.128 | −0.0055 |
+| `ȧ` | standard | 1 | `d/2` | −0.158 | −0.779 | −0.621 | +0.020 |
+| `ȧ` | wide | 1 | `d/2` | −0.158 | −1.426 | −1.269 | +0.226 |
+
+`across` is the component along the other direction, `v` or the
+acceleration, the same for both readings, since `dF` has none there.
 
 - **The remainder does not keep the near field of `δä`.** At `t = 0`
-  both runs hold the same total field, and `Fsig` is −0.002: the grid
-  reads `dF`, the other particle's `Φ⁽³⁾[δä]`, to 0.5 % at `d/2`.
-  Within a light crossing of the window, `Fsig` overshoots to −0.65 at
-  `t ≈ 1.5`, settles at −0.52 by `t ≈ 2.5` and stays there. Had the
-  remainder kept `Φ⁽³⁾[δä]`, `Fsig` would have stayed near zero.
+  both runs hold the same total field, and `Fsig` is −0.002 along `ä`
+  and −0.0005 along `ȧ`: the grid reads `dF`, the other particle's
+  `Φ⁽³⁾[δä]`, to 0.5 % at `d/2`. Within a light crossing of the window,
+  `Fsig` overshoots, along `ä` to −0.65 at `t ≈ 1.5`, and then settles
+  and stays: by `t ≈ 2.5` with the standard window, by `t ≈ 5` with the
+  wide one. Had the remainder kept `Φ⁽³⁾[δä]`, `Fsig` would have stayed
+  near zero.
 - **Nor does the field become the near field of the source's `ä`.**
-  That would make `Fsig ≈ −dF = +0.32`. The sign is the other, so most
-  of the error comes from elsewhere, likely from where the window cuts
-  `σ` off. This is inferred from the time it takes to settle, not shown.
+  That would make `Fsig ≈ −dF`, and the sign is the other. Most of the
+  error comes from where the window cuts `σ` off. The wide window
+  doubles both `Fsig` and the time it takes to settle, as that cut's
+  field would.
 - **Neither reading is right, and the source's `ä` is the nearer.**
-  Along `δä` the error is `0.84 δä/ä` of the radiation reaction when
-  the forces read the actual `ä`, and `0.52 δä/ä` when they read the
-  source's. The two differ by `dF`.
+  The error is `0.84 δä/ä` of the radiation reaction along `ä` and
+  `0.78` along `ȧ` when the forces read the actual `ä`, and `0.52` and
+  `0.62` when they read the source's. With the wide window it is 1.43
+  and 1.27 along `ȧ`. The two readings differ by `dF`, which is half as
+  large along `ȧ` as along `ä`.
 - **It is `σ`'s error, not the grid's.** `d/2` and `d/4` agree to
   0.5 %, and the error is linear in `ε` to three digits.
-- **Along the orbit this `δä` does not tell the two apart.** `dF` has
-  no part along `v`, and both readings are off by `−0.022 δä/ä`.
-  The predictor's bias lies mostly along `ȧ`, `−0.035q²` of `|ä|`
-  against about `0.005q²` along `ä` ("The predictor with the potential"
-  below).
-  If the error turns with `δä`, that bias puts `0.84 · 0.035q²` of the
-  radiation reaction along the orbit when the forces read the solved
-  `ä`, and `0.52 · 0.035q²` when they read the predictor's. At
-  `q² = 0.2` that is 0.6 % and 0.36 %, the size of the spread between
-  the cures. This is not measured **(open)**: a run with `δä` along
-  `ȧ` would measure it.
+- **The predictor's bias costs about half a percent along the orbit
+  through its `ä`.** The solved `ä` departs from the predictor's by
+  `−0.035q²` of `|ä|` toward `ȧ`, against about `0.005q²` along `ä`
+  ("The predictor with the potential" below). That is `ε = 0.035q²`
+  along `ȧ`, and the coefficients above make it a drag of
+  `0.78 · 0.035q²` of the radiation reaction when the forces read the
+  solved `ä`, and `0.62 · 0.035q²` when they read the predictor's. At
+  `q² = 0.2` that is 0.55 % and 0.43 %, and with the wide window about
+  1.0 % and 0.9 %. The earlier estimate, 0.6 % and 0.36 %, took the
+  coefficients along `ä` and assumed they turn with `δä`. That holds
+  for `Dgrid` to 7 %, but not for `Fsig` or `dF`.
+- **The drag runs disagree** **(open)**. Taking the bias out with the
+  predictor's drag ("The predictor's drag" below) should then have
+  lowered the standard window's `F_t`/dip at `q² = 0.2` by about
+  0.5 %. It moved by `2·10⁻⁴`. With the wide window it should have
+  fallen by about 1 %, and it rose by 2.1 %. The drag also moves the
+  predictor's `a⃛` and `a⃜`, by 4 and 13 times as much of themselves
+  (`−0.14q²`, `−0.45q²`), where this test moves them with `ä` in
+  proportion. Their part of `σ` may offset `ä`'s. So these coefficients
+  give the cost of the bias's `ä`, not of the whole bias, and the whole
+  is not measured.
 
 **Two cures side by side.** `jobs/cures.jl` (Symmetry, 2026-11-24, study
 `twoldg-76d6e08`, jobs 610103 to 610110) runs the same binary two more
@@ -8728,6 +8761,9 @@ TreeHydro's ([On a device](#on-a-device)).
   "Which `ä` the forces should read"). The remainder does not keep the
   near field of `ä − ä_source`, and `σ` leaves the force off along
   `δä` by `0.52 δä/ä` of the radiation reaction when it reads the
-  source's `ä`, and by `0.84 δä/ä` when it reads the solved one. Not
-  measured are the error along the orbit from the bias toward `ȧ`, and
-  what the loop model makes of the term **(open)**.
+  source's `ä`, and by `0.84 δä/ä` when it reads the solved one; along
+  `ȧ` by 0.62 and 0.78. Through its `ä` the bias toward `ȧ` then costs
+  a drag of 0.43 % or 0.55 % of the radiation reaction at `q² = 0.2`.
+  But the predictor's drag, which takes the bias out, moved the
+  standard window's force by `2·10⁻⁴`. What offsets the `ä` part, and
+  what the loop model makes of the term, are not known **(open)**.
