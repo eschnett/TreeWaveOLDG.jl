@@ -244,6 +244,16 @@ modes in seconds:
 julia --project=. -t 4,0 bin/breathing_loop.jl --q2=0.2 --split
 ```
 
+Which `ä` a closure's forces should read ("Which `ä` the forces should
+read"): `bin/addot_mismatch.jl` runs the binary's prescribed circle
+twice side by side, one source with a misstated `ä`; on Symmetry
+`jobs/addot_mismatch.jl`, 16 minutes a run at `d/2`. The run below
+takes about two minutes on four threads:
+
+```bash
+julia --project=. -t 4,0 bin/addot_mismatch.jl --hdiv=2 --levels=2 --tend=0.25 --fevery=4
+```
+
 The flux through spheres ("Diagnostics"): `bin/prescribed.jl --flux=FILE`
 writes it beside the retarded field's, and `bin/flux.jl` gives the
 retarded flux against the dipole power at several speeds (seconds), or

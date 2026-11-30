@@ -8135,6 +8135,64 @@ orbital energy lost against `∫P dt`:
   plausible but unchecked. To be useful, the estimator would need the
   jets low-passed to what the grid carries.
 
+**Which `ä` the forces should read.** With the predicted `ä` the
+source takes one `ä` and the forces in the equation of motion another,
+the solved one. `jobs/addot_mismatch.jl` (Symmetry, 2026-11-29, study
+`twoldg-d230e36`, job 620635) measures what each choice costs, with no
+solve in the loop. `bin/addot_mismatch.jl` runs the binary's prescribed
+circle (`d = 1`, `v = 0.2`, `q² = 0.005`, the standard window) twice
+side by side on four nested cubes at `w0 = 4`, from the circle's
+retarded field, to `t = 12`. One run writes the source with the path's
+jets. The other writes it with `ä`, `a⃛` and `a⃜` scaled by `1 + ε`, so
+that its `ä` misses by `δä = −εä` with rates consistent with it, as a
+predictor's does. The paths are the same, so the first run's force is
+the right one.
+
+- Forces that read the actual `ä`, as `dynamic_residual` does, are off
+  by `Dgrid`: the second run's grid force less the first's.
+- Forces that read the source's `ä` are off by `Fsig = Dgrid − dF`.
+  Here `dF` is the own and the other particle's closed forms with the
+  actual `ä`, less the same with the source's.
+
+The table gives particle 1's forces, along its acceleration, in units
+of the radiation reaction per unit `ε`, as means from `t = 4` to 12.
+Particle 2's are the same. `ε = −1` gives `ε = 1`'s rows negated to
+seven digits. A run took 16 minutes on a node at `d/2` and 49 at `d/4`.
+
+| `ε` | `hₑ` | `dF` | `Dgrid` | `Fsig` | both, along `v` |
+|---|---|---|---|---|---|
+| 1 | `d/2` | −0.319 | −0.833 | −0.514 | −0.022 |
+| 1 | `d/4` | −0.319 | −0.835 | −0.516 | −0.022 |
+| 0.25 | `d/2` | −0.080 | −0.208 | −0.128 | −0.0055 |
+
+- **The remainder does not keep the near field of `δä`.** At `t = 0`
+  both runs hold the same total field, and `Fsig` is −0.002: the grid
+  reads `dF`, the other particle's `Φ⁽³⁾[δä]`, to 0.5 % at `d/2`.
+  Within a light crossing of the window, `Fsig` overshoots to −0.65 at
+  `t ≈ 1.5`, settles at −0.52 by `t ≈ 2.5` and stays there. Had the
+  remainder kept `Φ⁽³⁾[δä]`, `Fsig` would have stayed near zero.
+- **Nor does the field become the near field of the source's `ä`.**
+  That would make `Fsig ≈ −dF = +0.32`. The sign is the other, so most
+  of the error comes from elsewhere, likely from where the window cuts
+  `σ` off. This is inferred from the time it takes to settle, not shown.
+- **Neither reading is right, and the source's `ä` is the nearer.**
+  Along `δä` the error is `0.84 δä/ä` of the radiation reaction when
+  the forces read the actual `ä`, and `0.52 δä/ä` when they read the
+  source's. The two differ by `dF`.
+- **It is `σ`'s error, not the grid's.** `d/2` and `d/4` agree to
+  0.5 %, and the error is linear in `ε` to three digits.
+- **Along the orbit this `δä` does not tell the two apart.** `dF` has
+  no part along `v`, and both readings are off by `−0.022 δä/ä`.
+  The predictor's bias lies mostly along `ȧ`, `−0.035q²` of `|ä|`
+  against about `0.005q²` along `ä` ("The predictor with the potential"
+  below).
+  If the error turns with `δä`, that bias puts `0.84 · 0.035q²` of the
+  radiation reaction along the orbit when the forces read the solved
+  `ä`, and `0.52 · 0.035q²` when they read the predictor's. At
+  `q² = 0.2` that is 0.6 % and 0.36 %, the size of the spread between
+  the cures. This is not measured **(open)**: a run with `δä` along
+  `ȧ` would measure it.
+
 **Two cures side by side.** `jobs/cures.jl` (Symmetry, 2026-11-24, study
 `twoldg-76d6e08`, jobs 610103 to 610110) runs the same binary two more
 ways, at `q² = 0.2` and 0.01, at `d/2` and `d/4`:
@@ -8665,5 +8723,11 @@ TreeHydro's ([On a device](#on-a-device)).
   the unknowns, the source's from `sourced`), so the particle feels a
   field other than `Φ_r + WΨ̂` of the source's jets, by
   `∂F₁/∂ä₂ · (ä − ä_source)`, about `0.3 δä/ä` of the radiation
-  reaction at `d = 1`. The loop model leaves that term out; whether it
-  matters in a run is not measured **(open)**.
+  reaction at `d = 1`. On a prescribed circle with a misstated `ä`, the
+  source's `ä` is the nearer reading (the breathing instability's
+  "Which `ä` the forces should read"). The remainder does not keep the
+  near field of `ä − ä_source`, and `σ` leaves the force off along
+  `δä` by `0.52 δä/ä` of the radiation reaction when it reads the
+  source's `ä`, and by `0.84 δä/ä` when it reads the solved one. Not
+  measured are the error along the orbit from the bias toward `ȧ`, and
+  what the loop model makes of the term **(open)**.

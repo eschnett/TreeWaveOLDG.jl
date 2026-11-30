@@ -2129,6 +2129,29 @@ patches.
   this branch and to open the pull request against it. `solve_state`
   now carries the corrected source's running mean, so a checkpoint
   holds it.
+- 2026-11-29: the session writing the scalar particles' paper proposed
+  that the forces read the predictor's `ä` too, so that the solve
+  drops `d²E/dt² = 0` and three of its nine unknowns per particle. Its
+  argument was that the remainder keeps the near field of
+  `ä − ä_pred`, where the grid resolves it at the other particle. The
+  owner asked for comments, without changes. The review here argued the
+  opposite: the source is written with `ä_pred`, so the total field
+  would relax to `ä_pred`'s near field, and the solved `ä` in the
+  forces would restore the actual one. The owner asked for a test of
+  the two arguments. `bin/addot_mismatch.jl` runs the binary's
+  prescribed circle with the source's `ä` misstated beside one that
+  states it right, and `jobs/addot_mismatch.jl` ran it (study
+  `twoldg-d230e36`, job 620635).
+
+  Neither argument held. With the forces reading the source's `ä`, the
+  error along `δä` is `0.52 δä/ä` of the radiation reaction; with the
+  actual `ä` it is `0.84 δä/ä`. Both are the same at `d/2` and `d/4`
+  and linear in `δä`. So the proposal's reading is the nearer one, but
+  for a reason it did not give: the remainder does not keep the near
+  field, and the field also has a part neither argument foresaw. Along
+  the orbit this `δä`, which lies along `ä`, does not tell the two
+  apart. `CODE.md`, "Which `ä` the forces should read" under "The
+  breathing instability". The proposal itself is not decided.
 - 2026-11-21: Erik Schnetter asked for the movie again with M6b's binary
   inspiralling under its forces in place of the forced circle. At M6b's
   `q² = 0.005` the orbit would take `t ≈ 2500` to shrink to `d = 0.7`,

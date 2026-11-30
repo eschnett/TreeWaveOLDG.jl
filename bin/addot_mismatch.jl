@@ -36,7 +36,9 @@
 # zero and the source's `ä` is the right one to read. If instead the
 # total field relaxes to the near field of the source's `ä`, `Fsig`
 # goes to about `−dF` (plus what the window's edge adds) within a light
-# crossing of the window, and the actual `ä` is the one to read.
+# crossing of the window, and the actual `ä` is the one to read. Neither
+# holds: `Fsig` settles at about `1.6 dF` ("Which `ä` the forces should
+# read" in `CODE.md`).
 #
 # Prints a header row, then one tab-separated row per quantity:
 #
