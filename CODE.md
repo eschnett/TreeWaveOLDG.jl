@@ -8177,7 +8177,7 @@ window.
 | `ä` | standard | 1 | `d/2` | −0.319 | −0.833 | −0.514 | −0.022 |
 | `ä` | standard | 1 | `d/4` | −0.319 | −0.835 | −0.516 | −0.022 |
 | `ä` | standard | 0.25 | `d/2` | −0.080 | −0.208 | −0.128 | −0.0055 |
-| `ȧ` | standard | 1 | `d/2` | −0.158 | −0.779 | −0.621 | +0.020 |
+| `ȧ` | standard | 1 | `d/2` | −0.158 | −0.778 | −0.621 | +0.023 |
 | `ȧ` | wide | 1 | `d/2` | −0.158 | −1.426 | −1.269 | +0.226 |
 
 `across` is the component along the other direction, `v` or the
@@ -8211,7 +8211,7 @@ acceleration, the same for both readings, since `dF` has none there.
   along `ȧ`, and the coefficients above make it a drag of
   `0.78 · 0.035q²` of the radiation reaction when the forces read the
   solved `ä`, and `0.62 · 0.035q²` when they read the predictor's. At
-  `q² = 0.2` that is 0.55 % and 0.43 %, and with the wide window about
+  `q² = 0.2` that is 0.54 % and 0.43 %, and with the wide window about
   1.0 % and 0.9 %. The earlier estimate, 0.6 % and 0.36 %, took the
   coefficients along `ä` and assumed they turn with `δä`. That holds
   for `Dgrid` to 7 %, but not for `Fsig` or `dF`.
@@ -8763,7 +8763,7 @@ TreeHydro's ([On a device](#on-a-device)).
   `δä` by `0.52 δä/ä` of the radiation reaction when it reads the
   source's `ä`, and by `0.84 δä/ä` when it reads the solved one; along
   `ȧ` by 0.62 and 0.78. Through its `ä` the bias toward `ȧ` then costs
-  a drag of 0.43 % or 0.55 % of the radiation reaction at `q² = 0.2`.
+  a drag of 0.43 % or 0.54 % of the radiation reaction at `q² = 0.2`.
   But the predictor's drag, which takes the bias out, moved the
   standard window's force by `2·10⁻⁴`. What offsets the `ä` part, and
   what the loop model makes of the term, are not known **(open)**.

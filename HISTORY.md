@@ -2159,7 +2159,7 @@ patches.
   to confirm or cut the two, with runs along `ȧ` in both windows.
   `bin/addot_mismatch.jl` gained `--direction=adot` and `--window`
   (study `twoldg-470f994`, job 621912). Along `ȧ` the coefficients are
-  0.78 and 0.62, so the numbers become 0.55 % and 0.43 %. The first
+  0.78 and 0.62, so the numbers become 0.54 % and 0.43 %. The first
   estimate held for the solved `ä`, not for the predictor's, since the
   error does not simply turn with `δä`. The wide window doubles both
   readings' error, and the time it takes to settle, which points to
