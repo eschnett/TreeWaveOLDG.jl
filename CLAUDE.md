@@ -587,9 +587,11 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   unless the predictor takes a drag (`--predictor-drag=0.93`), which
   the standard window does not notice. The released orbit is eccentric, `e ≈ 0.04q²`, so compare
   loss rates fitted over the same span from `t = 8`, with the energy's
-  velocity terms, which logs before 607e557 lack. Check a new charge,
-  window or order with `bin/breathing_loop.jl` before a long run ("The
-  breathing instability", "The energy's velocity terms").
+  velocity terms to order `v⁴`: logs before 607e557 lack them, and logs
+  without an `energy4` row lack the order `v⁴`, about `0.04q²` of the
+  rate. Check a new charge, window or order with
+  `bin/breathing_loop.jl` before a long run ("The breathing
+  instability", "The energy's velocity terms", "The order `v⁴`").
 - **The asserted rates are measurements.** If one moves, re-measure and
   update "Measured results" rather than widen a tolerance.
 

@@ -2242,6 +2242,26 @@ patches.
   The analysis here also found that a whole orbit's fit moves by about
   0.005 with where the orbit starts, and averaged windows half an orbit
   apart to cancel it. `CODE.md`, "The movie" under "Measured results".
+- 2026-12-01: the session writing the scalar particles' paper explained
+  the deficit. `orbit_diagnostics`' energy had the interaction to order
+  `v²` only; the order `v⁴`, from the time-symmetric interaction, holds
+  `a` and `ȧ`, and is `−(33/8)(Q₁Q₂/4πd)v⁴` on a circle. Without it a
+  shrinking circle seems to lose energy too slowly by `0.197v²/d` at
+  `q² = 0.2`, and the fits gave `0.19v²/d`; it also made the fits over
+  one orbit depend on where they start. What remains, 0 to 0.0065, grows
+  with the window in units of `d` and follows its model of the
+  predictor's missing drag to 0.0009. It asked for the term in the
+  logged energy, for refits of the shorter runs behind the loss rates
+  with it, and for a rerun of the movie with the drag. The owner had the
+  message sent here. `interaction_energy4` now gives the term, by
+  automatic differentiation of the Lagrangian, which matches the paper
+  session's sympy derivation to rounding and gives `33/8` on the
+  circle, there also from `E = ωJ − L`; `orbit_diagnostics` adds it
+  given `a` and `ȧ`, and `bin/binary.jl` and `bin/inspiral_movie.jl`
+  log it. Fits here of the movie, `fast` and `scaled` with the term
+  agree with the paper session's. The refits and the rerun wait for the
+  owner. `CODE.md`, "The movie" under "Measured results" and "The order
+  `v⁴`" under "The breathing instability".
 - 2026-11-27: the owner dropped the question of the first `d/8` job's
   failure in UCX's memory registration, and of whether memory grows on
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on

@@ -3749,8 +3749,8 @@ and, for the flux, [`src/extraction.jl`](src/extraction.jl). The plan
 left open whether the diagnostics get a file of their own; they do,
 since they read the particles' state and nothing of the grid.
 
-**The orbit.** `orbit_diagnostics(models, interaction, zs, vs; normal)`
-gives the separation `d` and its rate, the phase of `z₁ − z₂` about
+**The orbit.** `orbit_diagnostics(models, interaction, zs, vs[, as,
+ȧs]; normal)` gives the separation `d` and its rate, the phase of `z₁ − z₂` about
 `normal` and its rate `ω = ((z₁ − z₂) × (v₁ − v₂))⋅n̂/d²`, the orbital
 energy `Σ M(γ − 1) − K/d − (Q₁Q₂/4πd) V` with the physical masses, the
 analytic binding and the scalar interaction's dependence on the
@@ -3760,7 +3760,12 @@ energy of the interaction's Lagrangian `(Q₁Q₂/4πd)(1 − V)`, from each
 charge's `dτ` and the field's retardation, `3v²/2` on a circle. Without
 `V`, which the energy lacked until 2026-11-26, an eccentric binary's
 energy swings around the orbit ("The energy's velocity terms" under "The
-breathing instability"). Then the centre of mass `Σ γMz/Σ γM` and the momentum `Σ γMv`. The
+breathing instability"). Given the accelerations `as` and their rates
+`ȧs`, the energy also holds the interaction's order `v⁴`,
+`Q₁Q₂/4π` times `interaction_energy4`, `+(33/8)v⁴/d` on a circle, which it
+lacked until 2026-12-01 and without which a shrinking orbit seems to
+lose energy too slowly ("The order `v⁴`" there); `energy4` is that part.
+Then the centre of mass `Σ γMz/Σ γM` and the momentum `Σ γMv`. The
 energy is the orbit's alone: the field's energy near the particles is
 not counted, and the remainder's force is not in `K`.
 
@@ -6846,18 +6851,21 @@ shows as an oscillation of `ḋ` about its trend of `1.6·10⁻³` rms,
 along the radius stays at `4·10⁻⁵`, against 0.36 when the first run
 broke down.
 
-**Its loss rate falls behind the circular power as the orbit
-tightens.** Fit `E = E₀ − κ∫P dt`, with the energy's velocity terms
-and the dipole power `P`, over each whole orbit after the hand-over
-(`t = 15.7`). Set `κ` against `κ_circ(v)`, the power of two opposite
-charges on a circle at the orbit's speed from their retarded far field,
-in units of the dipole power (0.9626 at `v = 0.206`, 0.9579 at 0.226).
-The deficit `1 − κ/κ_circ` grows about as `d⁻⁵`, from 0.006 to 0.016
-over the four orbits (the table below); the Schott term moves it by
-at most `1.1·10⁻³`. As the orbit tightens two things grow: the speed,
-and with it `|ḋ|`, and the window, `hₑ` and `ℓ` in units of `d`.
+**Its loss rate is the circular power's once the energy holds its order
+`v⁴`, less what the predictor's missing drag costs.** Fit
+`E = E₀ − κ∫P dt`, with the dipole power `P`, over one orbit, started
+every half orbit after the hand-over (`t = 15.7`), and take the mean of
+neighbouring fits. Set `κ` against `κ_circ(v)`, the power of two
+opposite charges on a circle at the orbit's speed from their retarded
+far field, in units of the dipole power (0.9626 at `v = 0.206`, 0.9579
+at 0.226). With the energy to order `v²`, as logged, the deficit
+`1 − κ/κ_circ` grows from 0.008 to 0.019 over the movie's orbits, about
+as `d⁻⁵`, and a fit over one orbit moves by about 0.005 with where it
+starts.
+
 `jobs/deficit.jl` (Symmetry, 2026-11-30, study `twoldg-c0ea2a8`, jobs
-622176 and 622177, one AMD node each) separates them with two binaries
+622176 and 622177, one AMD node each) was to tell whether the speed or
+the geometry in units of `d` sets that growth, with two binaries
 released at `d = 1` as the movie's was, to two orbits past the
 hand-over:
 - **`fast`:** `v = 0.226`, the movie's fourth orbit's speed, on the
@@ -6865,44 +6873,49 @@ hand-over:
 - **`scaled`:** `v = 0.2`, with the window, `hₑ` and `ℓ` `4/3` of the
   movie's, the geometry of `d = 0.75`; 6.7 hours.
 
-Each orbit after the hand-over, with `d_g` the separation whose
-geometry the run has, `d` times `3/4` in `scaled`:
+Neither alone set it: each raised the deficit about 1.5 times. The
+paper's session then found the cause (2026-12-01): the energy lacked
+the scalar interaction's order `v⁴` ("The energy's velocity terms" under
+"The breathing instability"), which on a slowly shrinking circle is
+`(99/8)(q²/4π)v²/d` of the loss rate, 0.009 to 0.013 here. With it,
+from the logged `a` and `ȧ` (on the movie's log, which lacks them, from
+`d` and `ω` on a circle, which differ by 1 % of the term where both
+exist), at `d_g`, the separation whose geometry the run has, `d` times
+`3/4` in `scaled`:
 
-| run | orbit | `d` | `d_g` | `v` | `|ḋ|` | `1 − κ/κ_circ` |
+| run | after the hand-over | `d` | `d_g` | `v` | deficit, logged | with `v⁴` |
 |---|---|---|---|---|---|---|
-| movie | 1 | 0.946 | 0.946 | 0.206 | 0.0036 | 0.0058 |
-| movie | 2 | 0.892 | 0.892 | 0.212 | 0.0041 | 0.0076 |
-| movie | 3 | 0.837 | 0.837 | 0.218 | 0.0046 | 0.0110 |
-| movie | 4 | 0.780 | 0.780 | 0.226 | 0.0053 | 0.0158 |
-| `fast` | 1 | 0.939 | 0.939 | 0.233 | 0.0046 | 0.0092 |
-| `fast` | 2 | 0.879 | 0.879 | 0.241 | 0.0053 | 0.0130 |
-| `scaled` | 1 | 0.946 | 0.710 | 0.206 | 0.0036 | 0.0103 |
-| `scaled` | 2 | 0.893 | 0.670 | 0.212 | 0.0040 | 0.0145 |
+| movie | 10.8 | 0.933 | 0.933 | 0.207 | 0.0084 | −0.0005 |
+| movie | 17.8 | 0.906 | 0.906 | 0.210 | 0.0093 | −0.0003 |
+| movie | 24.4 | 0.878 | 0.878 | 0.213 | 0.0105 | +0.0005 |
+| movie | 30.7 | 0.851 | 0.851 | 0.217 | 0.0122 | +0.0014 |
+| movie | 36.7 | 0.823 | 0.823 | 0.220 | 0.0140 | +0.0027 |
+| movie | 42.5 | 0.794 | 0.794 | 0.224 | 0.0164 | +0.0040 |
+| movie | 47.9 | 0.765 | 0.765 | 0.228 | 0.0194 | +0.0065 |
+| `fast` | 9.4 | 0.925 | 0.925 | 0.235 | 0.0127 | +0.0012 |
+| `fast` | 15.4 | 0.895 | 0.895 | 0.239 | 0.0146 | +0.0022 |
+| `scaled` | 10.8 | 0.933 | 0.700 | 0.207 | 0.0134 | +0.0045 |
+| `scaled` | 17.7 | 0.907 | 0.680 | 0.210 | 0.0155 | +0.0060 |
 
-- **Neither the speed nor the geometry alone sets it.** `fast`'s first
-  orbit is faster than the movie's fourth, and `scaled`'s first has a
-  tighter geometry, yet both have smaller deficits, 0.0092 and 0.0103
-  against 0.0158. The runs were to read near 0.016 if the speed set it
-  and near 0.006 if the geometry did; both fall between.
-- **A whole orbit's fit depends on where it starts.** One-orbit windows
-  started every half orbit alternate by about 0.005 in all three runs,
-  the movie's 0.0058, 0.0110, 0.0076, 0.0134, 0.0110, 0.0170, 0.0158,
-  0.0230; the whole orbits above fall in the lower class. Fitting the
-  cosine and sine of the orbit's phase beside `κ` does not remove it.
-- **Each raises the deficit about 1.5 times.** The mean of two
-  neighbouring windows cancels that alternation to first order. At the
-  same times after the hand-over, about 10 and 17, it gives:
-  - the movie: 0.0084 and 0.0093;
-  - `fast`: 0.0127 and 0.0146, so about 1.5 times for a 13 % higher
-    speed, as `v^3.2`;
-  - `scaled`: 0.0134 and 0.0155, so about 1.6 times for `4/3` the
-    geometry, as `d_g^−1.6`.
-- **Together they account for about 80 % of the movie's growth.** From
-  0.0084 at `v = 0.207`, `d = 0.933` to 0.0194 at `v = 0.228`,
-  `d = 0.765` the two powers give 0.0157. The rest may be the fits'
-  scatter or a third dependence, the time since the hand-over among
-  them **(open)**. These runs cannot tell the speed from `|ḋ|`, which
-  rises with it: `fast`'s first orbit has the movie's third's `|ḋ|`.
+- **The order `v⁴` is most of the deficit.** It takes off 0.009 to 0.013,
+  in the movie and in `fast` `0.19v²/d` against the circle's `0.197v²/d`,
+  and with it the fits over one orbit no longer alternate with where they
+  start: the movie's are +0.0001, −0.0012, +0.0006, +0.0004, +0.0023,
+  +0.0031, +0.0048 and +0.0081.
+- **What remains grows with the window in units of `d`,** from 0 to
+  0.0065 over the movie's orbits; `scaled`, whose window is `4/3` as
+  wide in units of `d`, starts at 0.0045. The runs had no drag in the
+  predictor, whose `ä`, `a⃛` and `a⃜` therefore miss the radiation
+  reaction ("The predictor's drag"). The paper's session's model of `σ`
+  without a grid, in that pattern at each orbit's `d` and `v` with the
+  window in units of `d`, gives 0.0002 to 0.0047 over the movie's orbits,
+  0.0019 and 0.0031 in `fast`, 0.0041 and 0.0052 in `scaled`: at
+  `R₂/d = 2.5` the parts of `σ` through `ä` and through `a⃛` and `a⃜`
+  cancel, as with the standard window on the prescribed circle ("Which
+  `ä` the forces should read"), and at 3.2 they no longer do. In its
+  fits, over two orbits weighted by `cos²`, what is left after both is
+  within 0.0009 in all three runs. A rerun of the movie with the drag is
+  the test **(proposed)**.
 
 **The waves are the retarded field's of the recorded path.** Behind the
 front, `|Φ₁₁|` falls as `1/r` from `2.1·10⁻³` at `r = 10` to
@@ -8556,6 +8569,23 @@ The standard window's rate falls with the charge as `−0.023q²`, the
 wide window's now as `−0.15q²`. Logs from 607e557 on hold the energy
 with `V`; the scripts that read earlier ones add it from `z` and `v`.
 
+**The order `v⁴`.** `V` is the time-symmetric interaction
+`∬ dτ₁dτ₂ δ((t₁ − t₂)² − r²)` expanded about `t₁ = t₂` to order `v²`.
+Its order `v⁴` holds the accelerations, so its energy, a second-order
+Lagrangian's, holds `ȧ` too (`interaction_energy4`); on a circle the
+interaction's energy is `−(Q₁Q₂/4πd)(1 + 3v²/2 − 33v⁴/8)`. Without the
+last term a slowly shrinking circular orbit of charges `±q` seems to
+lose energy too slowly by `(99/8)(q²/4π)v²/(Md)` of the rate, 0.04q² at
+`d = 1`, `v = 0.2`. The paper's session found it (2026-12-01): it is
+most of the inspiral's growing deficit against the circular power ([The
+movie](#the-movie-1) under "Measured results"). `orbit_diagnostics`
+adds it given the accelerations and their rates, and `bin/binary.jl` and
+`bin/inspiral_movie.jl` pass the solved ones: logs with an `energy4` row
+hold it in `energy`, and `energy4` alone. The loss rates above and in
+"The predictor's drag" are fits without it. On a circle it alone lowers
+`κ` by 0.04q², more than the standard window's fall with the charge;
+whether a refit removes that fall is not measured **(open)**.
+
 **The predictor's drag.** The predictor leaves out the radiation
 reaction, so its `ä`, `a⃛` and `a⃜`, which the source takes, depart from
 the solved motion's across themselves by `−0.035q²`, `−0.14q²` and
@@ -8859,8 +8889,8 @@ TreeHydro's ([On a device](#on-a-device)).
   it predicts. So with the standard window either reading costs less
   than `10⁻³`; what the loop model makes of the term is not known
   **(open)**.
-- Why the inspiral's loss rate falls behind the circular power as the
-  orbit tightens, from 0.6 % to 1.6 % below it over the movie's four
-  orbits: the speed and the geometry in units of `d` each raise it
-  about 1.5 times and together account for about 80 % of the growth
-  ([The movie](#the-movie-1) under "Measured results").
+- Whether the inspiral's loss rate stays within `10⁻³` of the circular
+  power through `d = 0.78` with the energy's order `v⁴` and the
+  predictor's drag, as the paper's session's model of `σ` says; without
+  the drag it falls 0.0065 behind ([The movie](#the-movie-1) under
+  "Measured results").

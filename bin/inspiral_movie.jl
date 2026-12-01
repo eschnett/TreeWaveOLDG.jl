@@ -50,8 +50,9 @@
 #
 # Every `every` in time it prints the orbit (`orbit_diagnostics`): `d`,
 # `ddot`, the leading order's `ddot0` at that `d` (`dipole_ddot`),
-# `phase`, `omega`, `energy`, `com` (the centre of mass's distance from
-# `o`) and `momentum`; per particle the remainder's force along the
+# `phase`, `omega`, `energy` with the solved `a` and `ȧ`, its order `v⁴`
+# (`energy4`), `com` (the centre of mass's distance from `o`) and
+# `momentum`; per particle the remainder's force along the
 # inward radius and the velocity (`Fr<k>`, `Ft<k>`); Newton's
 # `iterations` and `residual`; and the wall-clock `seconds`.
 
@@ -225,10 +226,14 @@ function inspiral_evolve(backend)
     function report(u, t)
         zv = particle_state(u, p)
         zs, vs = map(first, zv), map(last, zv)
-        od = orbit_diagnostics(ms, f, zs, vs)
+        sl = motion.scratch.last
+        trs = sl === nothing ? past.path(t) :
+              map(tr -> trajectory_at(tr, t - sl.t), sl.trajs)
+        od = orbit_diagnostics(ms, f, zs, vs, map(tr -> tr.a, trs), map(tr -> tr.ȧ, trs))
         for (name, value) in (("d", od.d), ("ddot", od.ddot),
                               ("ddot0", dipole_ddot(ms, f, od.d)), ("phase", od.phase),
                               ("omega", od.omega), ("energy", od.energy),
+                              ("energy4", od.energy4),
                               ("com", norm(od.centre - o)), ("momentum", norm(od.momentum)))
             emit(t, name, value)
         end

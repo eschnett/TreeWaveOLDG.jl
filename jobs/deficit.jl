@@ -16,9 +16,10 @@
 #
 # Both as the movie: the predictor's `ä` in the source, the orbit's plane
 # halfway between element faces, the hand-over over one orbit, and then
-# two whole orbits. A row every second step. Neither alone sets the
-# deficit ("The movie" under "Measured results" in `CODE.md`). One AMD
-# node per run:
+# two whole orbits. A row every second step. Neither alone set the
+# deficit: the energy lacked the interaction's order `v⁴`, and the rest
+# follows the predictor's missing drag ("The movie" under "Measured
+# results" in `CODE.md`). One AMD node per run:
 #
 #     simlaunch submit <study> jobs/deficit.jl --site symmetry --run fast
 bd = "bin/binary.jl --q2=0.2 --source-addot=predicted --levels=3 --w0=4 --R1=50 --hshell=1 --every=2"

@@ -56,6 +56,37 @@ end
     @test E(across) ≈ kinetic(across) - K + q^2 / 4π * (u^2 + w^2 - u * w) / 2 rtol = 1e-14
 end
 
+@testset "The orbital energy holds the scalar interaction's order v⁴" begin
+    # Guards `interaction_energy4` and its place in `orbit_diagnostics`
+    # (`CODE.md`, "The energy's velocity terms"). On a circle of diameter
+    # `d` it is `(33/8)v⁴/d` per `Q₁Q₂/4π`, from the circle's `E = ωJ − L`
+    # of the Lagrangian, which a sign or a missing `ȧ` term breaks; at a
+    # generic point it is the value of an independent derivation in sympy
+    # (`scalar_interaction_energy.py` of the paper's session), where every
+    # term of the Lagrangian counts.
+    for v in (0.1, 0.25), d in (1.0, 0.7)
+        R, Ω = d / 2, 2v / d
+        zs = (SVector(R, 0.0, 0.0), SVector(-R, 0.0, 0.0))
+        vs = (SVector(0.0, R * Ω, 0.0), SVector(0.0, -R * Ω, 0.0))
+        as = (SVector(-R * Ω^2, 0.0, 0.0), SVector(R * Ω^2, 0.0, 0.0))
+        ȧs = (SVector(0.0, -R * Ω^3, 0.0), SVector(0.0, R * Ω^3, 0.0))
+        @test interaction_energy4(zs, vs, as, ȧs) ≈ 33v^4 / 8d rtol = 1e-14
+        q = sqrt(0.2)
+        ms = (ParticleModel(; Q=q, ℓ=0.04, M=1.0), ParticleModel(; Q=-q, ℓ=0.04, M=1.0))
+        f = NewtonianForce(0.1)
+        o2 = orbit_diagnostics(ms, f, zs, vs)
+        o4 = orbit_diagnostics(ms, f, zs, vs, as, ȧs)
+        @test o2.energy4 == 0
+        @test o4.energy4 ≈ -q^2 / 4π * 33v^4 / 8d rtol = 1e-14
+        @test o4.energy ≈ o2.energy + o4.energy4 rtol = 1e-15
+    end
+    zs = (SVector(0.6, 0.1, -0.2), SVector(-0.5, 0.0, 0.1))
+    vs = (SVector(0.3, -0.1, 0.2), SVector(-0.2, 0.25, 0.05))
+    as = (SVector(-0.4, 0.2, 0.1), SVector(0.3, -0.1, 0.2))
+    ȧs = (SVector(0.5, 0.3, -0.6), SVector(0.1, -0.7, 0.4))
+    @test interaction_energy4(zs, vs, as, ȧs) ≈ 0.0606651009959455 rtol = 1e-13
+end
+
 @testset "The leading-order inspiral is the plan's first run's" begin
     # Guards `dipole_ddot` and `binding_constant` against INSPIRAL.md's
     # "Parameters for a first run": opposite charges `q² = 0.005`, `M = 1`,
