@@ -2229,6 +2229,19 @@ patches.
   charges' distance from the centre so that beyond the one the field is
   the data's alone and inside the other the force's alone; the panels of
   the modes and of `d` shade the same spans (`CODE.md`, "The movie").
+- 2026-11-30: the session writing the scalar particles' paper found that
+  the movie's loss rate, against the exact circular power at the
+  orbit's speed, falls from 0.994 in the first orbit after the hand-over
+  to 0.983 in the fourth, about as `d⁻⁵`. It asked whether that follows
+  the speed or the window, `hₑ` and `ℓ`, which grow in units of `d`, and
+  proposed two binaries at `d = 1`: one at the fourth orbit's speed, one
+  with the geometry scaled by `4/3`. The owner had them submitted,
+  `jobs/deficit.jl` (study `twoldg-c0ea2a8`, jobs 622176 and 622177).
+  Neither alone explained it: each raises the deficit about 1.5 times,
+  and the two together account for about 80 % of the movie's growth.
+  The analysis here also found that a whole orbit's fit moves by about
+  0.005 with where the orbit starts, and averaged windows half an orbit
+  apart to cancel it. `CODE.md`, "The movie" under "Measured results".
 - 2026-11-27: the owner dropped the question of the first `d/8` job's
   failure in UCX's memory registration, and of whether memory grows on
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on

@@ -6846,6 +6846,64 @@ shows as an oscillation of `ḋ` about its trend of `1.6·10⁻³` rms,
 along the radius stays at `4·10⁻⁵`, against 0.36 when the first run
 broke down.
 
+**Its loss rate falls behind the circular power as the orbit
+tightens.** Fit `E = E₀ − κ∫P dt`, with the energy's velocity terms
+and the dipole power `P`, over each whole orbit after the hand-over
+(`t = 15.7`). Set `κ` against `κ_circ(v)`, the power of two opposite
+charges on a circle at the orbit's speed from their retarded far field,
+in units of the dipole power (0.9626 at `v = 0.206`, 0.9579 at 0.226).
+The deficit `1 − κ/κ_circ` grows about as `d⁻⁵`, from 0.006 to 0.016
+over the four orbits (the table below); the Schott term moves it by
+at most `1.1·10⁻³`. As the orbit tightens two things grow: the speed,
+and with it `|ḋ|`, and the window, `hₑ` and `ℓ` in units of `d`.
+`jobs/deficit.jl` (Symmetry, 2026-11-30, study `twoldg-c0ea2a8`, jobs
+622176 and 622177, one AMD node each) separates them with two binaries
+released at `d = 1` as the movie's was, to two orbits past the
+hand-over:
+- **`fast`:** `v = 0.226`, the movie's fourth orbit's speed, on the
+  movie's grid; 8.6 hours.
+- **`scaled`:** `v = 0.2`, with the window, `hₑ` and `ℓ` `4/3` of the
+  movie's, the geometry of `d = 0.75`; 6.7 hours.
+
+Each orbit after the hand-over, with `d_g` the separation whose
+geometry the run has, `d` times `3/4` in `scaled`:
+
+| run | orbit | `d` | `d_g` | `v` | `|ḋ|` | `1 − κ/κ_circ` |
+|---|---|---|---|---|---|---|
+| movie | 1 | 0.946 | 0.946 | 0.206 | 0.0036 | 0.0058 |
+| movie | 2 | 0.892 | 0.892 | 0.212 | 0.0041 | 0.0076 |
+| movie | 3 | 0.837 | 0.837 | 0.218 | 0.0046 | 0.0110 |
+| movie | 4 | 0.780 | 0.780 | 0.226 | 0.0053 | 0.0158 |
+| `fast` | 1 | 0.939 | 0.939 | 0.233 | 0.0046 | 0.0092 |
+| `fast` | 2 | 0.879 | 0.879 | 0.241 | 0.0053 | 0.0130 |
+| `scaled` | 1 | 0.946 | 0.710 | 0.206 | 0.0036 | 0.0103 |
+| `scaled` | 2 | 0.893 | 0.670 | 0.212 | 0.0040 | 0.0145 |
+
+- **Neither the speed nor the geometry alone sets it.** `fast`'s first
+  orbit is faster than the movie's fourth, and `scaled`'s first has a
+  tighter geometry, yet both have smaller deficits, 0.0092 and 0.0103
+  against 0.0158. The runs were to read near 0.016 if the speed set it
+  and near 0.006 if the geometry did; both fall between.
+- **A whole orbit's fit depends on where it starts.** One-orbit windows
+  started every half orbit alternate by about 0.005 in all three runs,
+  the movie's 0.0058, 0.0110, 0.0076, 0.0134, 0.0110, 0.0170, 0.0158,
+  0.0230; the whole orbits above fall in the lower class. Fitting the
+  cosine and sine of the orbit's phase beside `κ` does not remove it.
+- **Each raises the deficit about 1.5 times.** The mean of two
+  neighbouring windows cancels that alternation to first order. At the
+  same times after the hand-over, about 10 and 17, it gives:
+  - the movie: 0.0084 and 0.0093;
+  - `fast`: 0.0127 and 0.0146, so about 1.5 times for a 13 % higher
+    speed, as `v^3.2`;
+  - `scaled`: 0.0134 and 0.0155, so about 1.6 times for `4/3` the
+    geometry, as `d_g^−1.6`.
+- **Together they account for about 80 % of the movie's growth.** From
+  0.0084 at `v = 0.207`, `d = 0.933` to 0.0194 at `v = 0.228`,
+  `d = 0.765` the two powers give 0.0157. The rest may be the fits'
+  scatter or a third dependence, the time since the hand-over among
+  them **(open)**. These runs cannot tell the speed from `|ḋ|`, which
+  rises with it: `fast`'s first orbit has the movie's third's `|ḋ|`.
+
 **The waves are the retarded field's of the recorded path.** Behind the
 front, `|Φ₁₁|` falls as `1/r` from `2.1·10⁻³` at `r = 10` to
 `5.1·10⁻⁴` at 40, and rises by 8 % as the orbit tightens. Its error
@@ -8801,3 +8859,8 @@ TreeHydro's ([On a device](#on-a-device)).
   it predicts. So with the standard window either reading costs less
   than `10⁻³`; what the loop model makes of the term is not known
   **(open)**.
+- Why the inspiral's loss rate falls behind the circular power as the
+  orbit tightens, from 0.6 % to 1.6 % below it over the movie's four
+  orbits: the speed and the geometry in units of `d` each raise it
+  about 1.5 times and together account for about 80 % of the growth
+  ([The movie](#the-movie-1) under "Measured results").
