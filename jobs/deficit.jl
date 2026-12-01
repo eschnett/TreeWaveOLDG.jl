@@ -12,11 +12,16 @@
 # - `scaled`: `v = 0.2`, with window, `hₑ` and `ℓ` all `4/3` times the
 #   standard (window `1.667–3.333`, `hₑ = 1/3`, `ℓ = 0.0533`), the
 #   geometry of `d = 0.75`, as near the fourth orbit's `0.778` as the
-#   mesh allows; the converse.
+#   mesh allows; the converse;
+# - `drag`: the movie's binary itself, `v = 0.2` to `t = 72`, with the
+#   predictor's drag (`--predictor-drag=0.93`, "The predictor's drag"),
+#   whose deficit with the energy's order `v⁴` should stay within `10⁻³`
+#   through `d = 0.78` if the drag is what remains.
 #
-# Both as the movie: the predictor's `ä` in the source, the orbit's plane
-# halfway between element faces, the hand-over over one orbit, and then
-# two whole orbits. A row every second step. Neither alone set the
+# All as the movie: the predictor's `ä` in the source, the orbit's plane
+# halfway between element faces, the hand-over over one orbit; `fast`
+# and `scaled` then two whole orbits, `drag` the movie's span, about 15
+# hours. A row every second step. Neither alone set the
 # deficit: the energy lacked the interaction's order `v⁴`, and the rest
 # follows the predictor's missing drag ("The movie" under "Measured
 # results" in `CODE.md`). One AMD node per run:
@@ -34,4 +39,6 @@ bd = "bin/binary.jl --q2=0.2 --source-addot=predicted --levels=3 --w0=4 --R1=50 
         (label = "fast",
          cmd = "$bd --v=0.226 --hdiv=4 --ell=0.04 --oz=0.125 --tend=42"),
         (label = "scaled",
-         cmd = "$bd --v=0.2 --hdiv=3 --ell=0.05333 --window=1.6667,3.3333 --oz=0.16667 --tend=48")])
+         cmd = "$bd --v=0.2 --hdiv=3 --ell=0.05333 --window=1.6667,3.3333 --oz=0.16667 --tend=48"),
+        (label = "drag",
+         cmd = "$bd --v=0.2 --hdiv=4 --ell=0.04 --oz=0.125 --predictor-drag=0.93 --tend=72")])
