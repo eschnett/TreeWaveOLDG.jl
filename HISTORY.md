@@ -2259,9 +2259,17 @@ patches.
   circle, there also from `E = ωJ − L`; `orbit_diagnostics` adds it
   given `a` and `ȧ`, and `bin/binary.jl` and `bin/inspiral_movie.jl`
   log it. Fits here of the movie, `fast` and `scaled` with the term
-  agree with the paper session's. The refits and the rerun wait for the
-  owner. `CODE.md`, "The movie" under "Measured results" and "The order
-  `v⁴`" under "The breathing instability".
+  agree with the paper session's. `CODE.md`, "The movie" under
+  "Measured results" and "The order `v⁴`" under "The breathing
+  instability".
+- 2026-12-01, later: the owner had the shorter runs' logs fetched and
+  the movie's binary rerun with the predictor's drag (`jobs/deficit.jl`'s
+  `drag`, study `twoldg-469bce7`, job 622452). Refitted from `t = 8` to
+  20 with the order `v⁴`, the standard window's loss rate is the
+  circular power's to `10⁻³` at `q² ≤ 0.05` and 0.36 % above it at 0.2;
+  its fall with the charge, `−0.023q²`, becomes a rise that follows the
+  release's eccentricity, about `0.5e`, in a fit shorter than an orbit.
+  The paper session had expected the fall mostly to go away.
 - 2026-11-27: the owner dropped the question of the first `d/8` job's
   failure in UCX's memory registration, and of whether memory grows on
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on
