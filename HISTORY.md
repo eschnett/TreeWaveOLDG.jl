@@ -2269,7 +2269,12 @@ patches.
   circular power's to `10⁻³` at `q² ≤ 0.05` and 0.36 % above it at 0.2;
   its fall with the charge, `−0.023q²`, becomes a rise that follows the
   release's eccentricity, about `0.5e`, in a fit shorter than an orbit.
-  The paper session had expected the fall mostly to go away.
+  The paper session had expected the fall mostly to go away, and found
+  why it had not: the fit lacked the Schott term
+  `E_S = −(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)`, which averages out over an orbit
+  but moves a fit over three quarters of one by up to 0.0034. With it
+  the standard window closes to `3·10⁻⁴` at `d/4` at all three charges,
+  confirmed here; the reading as the eccentricity is withdrawn.
 - 2026-11-27: the owner dropped the question of the first `d/8` job's
   failure in UCX's memory registration, and of whether memory grows on
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on

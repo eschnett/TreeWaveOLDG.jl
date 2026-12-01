@@ -6880,8 +6880,9 @@ the scalar interaction's order `v⁴` ("The energy's velocity terms" under
 `(99/8)(q²/4π)v²/d` of the loss rate, 0.009 to 0.013 here. With it,
 from the logged `a` and `ȧ` (on the movie's log, which lacks them, from
 `d` and `ω` on a circle, which differ by 1 % of the term where both
-exist), at `d_g`, the separation whose geometry the run has, `d` times
-`3/4` in `scaled`:
+exist; without the Schott term, which moves a fit over a whole orbit
+by at most `1.1·10⁻³`), at `d_g`, the separation whose geometry the run
+has, `d` times `3/4` in `scaled`:
 
 | run | after the hand-over | `d` | `d_g` | `v` | deficit, logged | with `v⁴` |
 |---|---|---|---|---|---|---|
@@ -8589,36 +8590,42 @@ Refitted with it, from the logs' `z`, `v`, `a` and `ȧ` (studies
 and `1d156bd`, fetched 2026-12-01; recomputed to order `v²` the fits
 give the tables above to the digit), from `t = 8` to 20, at `d/4` unless
 marked, against `κ_circ` at the fit's mean speed, 0.2002 to 0.2049 ([The
-movie](#the-movie-1) under "Measured results"), with `e` from "The
-predictor with the potential":
+movie](#the-movie-1) under "Measured results"). The fit needs the Schott
+term too, `E_S = −(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)`: the radiation reaction
+does the work `−P − dE_S/dt`, so `E + E_S` is what falls at the rate
+`P`. `E_S` averages out over an orbit, but these fits span three quarters
+of one, where it moves `κ` by up to 0.0034. With both, after the paper's
+session (2026-12-01), which found the Schott term missing here:
 
-| run | `q²` | `e` | `κ`, `v²` | `κ`, `v⁴` | `κ/κ_circ`, `v⁴` |
+| run | `q²` | `κ`, `v²` | with `v⁴` | with `v⁴` and `E_S` | `κ/κ_circ` |
 |---|---|---|---|---|---|
-| standard, solved `ä` | 0.01 | 0.00039 | 0.9637 | 0.9640 | 1.0001 |
-| standard | 0.05 | 0.00195 | 0.9627 | 0.9643 | 1.0007 |
-| standard, `d/2` | 0.05 | 0.00187 | 0.9625 | 0.9643 | 1.0007 |
-| standard | 0.2 | 0.0075 | 0.9591 | 0.9662 | 1.0036 |
-| standard, `d/2` | 0.2 | 0.0084 | 0.9585 | 0.9651 | 1.0024 |
-| wide, `d/2` | 0.05 | 0.00194 | 0.9578 | 0.9594 | 0.9956 |
-| wide, `d/2` | 0.2 | 0.0075 | 0.9346 | 0.9414 | 0.9778 |
-| wide, `d/2`, drag | 0.05 | | 0.9622 | 0.9639 | 1.0002 |
-| wide, `d/2`, drag | 0.2 | | 0.9544 | 0.9614 | 0.9986 |
-| standard, before the potential | 0.05 | 0.00399 | 0.9620 | 0.9660 | 1.0022 |
-| standard, before | 0.2 | 0.0157 | 0.9553 | 0.9711 | 1.0077 |
-| order 2, before | 0.2 | | 0.9531 | 0.9690 | 1.0055 |
-| corrected, before | 0.2 | | 0.9524 | 0.9682 | 1.0047 |
+| standard, solved `ä` | 0.01 | 0.9637 | 0.9640 | 0.9638 | 0.9999 |
+| standard | 0.05 | 0.9627 | 0.9643 | 0.9634 | 0.9997 |
+| standard, `d/2` | 0.05 | 0.9625 | 0.9643 | 0.9634 | 0.9997 |
+| standard | 0.2 | 0.9591 | 0.9662 | 0.9628 | 1.0000 |
+| standard, `d/2` | 0.2 | 0.9585 | 0.9651 | 0.9614 | 0.9986 |
+| standard, drag | 0.2 | 0.9591 | 0.9662 | 0.9628 | 1.0000 |
+| wide, `d/2` | 0.05 | 0.9578 | 0.9594 | 0.9585 | 0.9946 |
+| wide, `d/2` | 0.2 | 0.9346 | 0.9414 | 0.9381 | 0.9744 |
+| wide, `d/2`, drag | 0.05 | 0.9622 | 0.9639 | 0.9629 | 0.9992 |
+| wide, `d/2`, drag | 0.2 | 0.9544 | 0.9614 | 0.9580 | 0.9950 |
+| standard, before the potential | 0.05 | 0.9620 | 0.9660 | 0.9650 | 1.0012 |
+| standard, before | 0.2 | 0.9553 | 0.9711 | 0.9679 | 1.0044 |
+| order 2, before | 0.2 | 0.9531 | 0.9690 | 0.9658 | 1.0022 |
+| wide, before | 0.2 | 0.9762 | 0.9921 | 0.9888 | 1.0261 |
 
-- **The standard window loses the circular power,** to `10⁻³` at
-  `q² ≤ 0.05` and within 0.4 % at 0.2. Its fall with the charge,
-  `−0.023q²`, becomes a rise of `+0.018q²`.
-- **That rise follows the eccentricity,** about `0.5e` at `d/4`: 0.0036
-  and 0.0077 at `q² = 0.2` with the predictor's potential and before it,
-  0.0007 and 0.0022 at 0.05. The fit spans 12 units, less than an orbit
-  of about 15.7, so the order `v⁴`'s swing with the eccentricity does
-  not average out. Whether that is all of it is not measured **(open)**.
-- **The windows' difference stays,** since the term is the same in
-  both: with the predictor's drag the wide window is 0.2 % below the
-  circular power at 0.05 and 0.5 % below the standard window at 0.2.
+- **The standard window loses the circular power,** to `3·10⁻⁴` at `d/4`
+  at all three charges, and its fall with the charge, `−0.023q²`, is
+  gone. Starting the fit anywhere from `t = 6` to 10 moves `κ/κ_circ` by
+  at most `6·10⁻⁴` at `d/4`, and by up to `1.7·10⁻³` at `d/2`. Without
+  `E_S` the fits over less than an orbit rose with the charge by
+  `0.018q²`, which had been read here as the eccentricity.
+- **The predictor's inertia `Mγ` was off by about 0.4 %** at 0.2, and
+  the potential's correction moves the standard window's `κ` by −0.0051
+  where the fits to order `v²` gave +0.0038.
+- **The wide window stays below,** 2.6 % at 0.2 without the predictor's
+  drag and 0.5 % with it, 0.08 % at 0.05 with it; the term and `E_S` are
+  the same in both windows.
 
 **The predictor's drag.** The predictor leaves out the radiation
 reaction, so its `ä`, `a⃛` and `a⃜`, which the source takes, depart from

@@ -589,7 +589,8 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   loss rates fitted over the same span from `t = 8`, with the energy's
   velocity terms to order `v⁴`: logs before 607e557 lack them, and logs
   without an `energy4` row lack the order `v⁴`, about `0.04q²` of the
-  rate. Check a new charge, window or order with
+  rate; over less than an orbit, fit `E` plus the Schott term
+  `−(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)`. Check a new charge, window or order with
   `bin/breathing_loop.jl` before a long run ("The breathing
   instability", "The energy's velocity terms", "The order `v⁴`").
 - **The asserted rates are measurements.** If one moves, re-measure and
