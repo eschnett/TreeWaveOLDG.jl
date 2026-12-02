@@ -3383,6 +3383,23 @@ force's take-over, for M6b to take.
   change; the documents that still named 0.2.9, `node_coordinates`'
   docstring and the transfer's `element_box`, which claimed its faces
   are `nodeposition`'s bit for bit, were brought up to date.
+- 2026-12-01: TreeAMR's rule that every state an application stores is
+  unified at all times (Erik Schnetter, 2026-12-01; TreeAMR's
+  `docs/src/unified.md`), which replaces its decision of 2026-11-27 that
+  an application unifies a state only before reading it. Every right-hand
+  side is to end with `unify!(du, …)` and every other writer of a state
+  to unify after it writes. This package's sets are all element-centered
+  and have no shared points, so `unify!` does nothing on them and every
+  stored state is unified by construction: the right-hand sides, the
+  writers of the state and the regrid were left as they are, rather than
+  given calls that do nothing, and `test/unified_tests.jl` holds that
+  `unify!` changes no bit of a state or its rate on every kind of face
+  the package uses, and after a regrid ("A unified state" in `CODE.md`).
+  Measured on TreeAMR 0.3.2: the call takes 0.1–0.4 µs on the test's
+  problems. The check was first written as
+  `isequal(u, unify!(copy(u), …))`, since `isunified` came after 0.3.2.
+- 2026-12-01: TreeAMR 0.3.3 required, the release of the rule above, for
+  `isunified`, which `test/unified_tests.jl` now asserts.
 - 2026-11-20: the Symmetry batch scripts became SimLaunch job specs in
   `jobs/`, one per script, at Erik Schnetter's request, following
   SimLaunch's `CONVERTING.md`. SimLaunch takes over what every script

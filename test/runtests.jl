@@ -36,6 +36,7 @@ end
     testfile("extraction_tests.jl")
     testfile("thirteenpatch_tests.jl")
     testfile("adaptive_tests.jl")
+    testfile("unified_tests.jl")
     testfile("blast_tests.jl")
     testfile("particle_tests.jl")
     testfile("predictor_tests.jl")

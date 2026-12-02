@@ -393,6 +393,13 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   swap in another operator here: the coupling is TreeAMR's, and any
   other one breaks the energy invariant ("The coupling", "The energy").
   An element set's edge and corner ghosts are never written.
+- **Every stored state is unified, by construction.** TreeAMR's rule,
+  `unify!(du, …)` at the end of every right-hand side and after every
+  other write of a state, does nothing on an element set, which has no
+  shared points, so the package makes no such call. Two face nodes at
+  one position are two elements' nodes, not copies; never unify them. A
+  set with a vertex-like dimension would need the calls ("A unified
+  state").
 - **Positions, initial data and norms are TreeAMR's, at the nodes.**
   Use `node_coordinates`, `fill_at_nodes!` and `quadrature_norm`, which
   are TreeAMR's `coordinates`, `fill_by_coordinates!` and
@@ -596,8 +603,8 @@ guards.
 - `origin` is `https://github.com/eschnett/TreeWaveOLDG.jl.git`, and
   `main` tracks it. Work on a branch; do not push, open a pull request,
   or merge to `main` without being asked.
-- Not registered. TreeAMR 0.3 (with M17's forests of patches,
-  `locate_point` in a patch and M22's closed blocks) comes
+- Not registered. TreeAMR 0.3.3 (with M17's forests of patches,
+  `locate_point` in a patch, M22's closed blocks and `isunified`) comes
   from the General registry, not from a local checkout; IMEXRungeKutta,
   which is not registered, from its GitHub repository through
   `[sources]` in `Project.toml` and `test/Project.toml`.

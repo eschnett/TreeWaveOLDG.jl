@@ -89,6 +89,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [Summation by parts and the energy](#summation-by-parts-and-the-energy)
 - [The layout](#the-layout)
   - [Positions and quadrature](#positions-and-quadrature)
+  - [A unified state](#a-unified-state)
 - [The right-hand side](#the-right-hand-side)
 - [Reflecting walls](#reflecting-walls)
 - [Multi-patch forests](#multi-patch-forests)
@@ -354,6 +355,45 @@ at its order:
 
 `wave_energy` sums through the same fold, and `ball_norm` reads each
 node's position from it.
+
+### A unified state
+
+TreeAMR's rule (Erik Schnetter, 2026-12-01; TreeAMR's
+`docs/src/unified.md`) is that every state an application stores is
+unified at all times: every copy of a shared point holds the value the
+fill would give it. On a set with a vertex-like dimension a point on a
+block face has a copy on every block holding it, each moved by its own
+block's right-hand side, so the copies drift apart unless every
+right-hand side ends with `unify!(du, fs, schedule)` and every other
+writer of the state unifies after it writes.
+
+Every set of this package is element-centered, cell-like in every
+dimension, and has no shared points. The two face nodes at one position,
+the last node of one element and the first of the next, in one block or
+across a block face, a glue or a coarse-fine face, are two elements' own
+nodes, not copies of one point: the scheme is discontinuous, and their
+jump is part of the solution, which the coupling reads and the particles'
+transfer averages ([The averaging](#the-averaging)). On such a set
+TreeAMR's `unify!` does nothing, so every state the package stores is
+unified by construction, and:
+
+- `wave_rhs!` and `inspiral_rhs!` do not end with `unify!(du, …)`, and
+  no writer of the state (`initial_state`, `truncate_state!`, a
+  perturbation in a test) unifies after it writes;
+- after a `regrid!` the state is gathered without the fill or `unify!`
+  TreeAMR's recipe puts before the `gather!`: the transfer writes owned
+  nodes, a fill writes only ghosts ([The driver](#the-driver)).
+  `adapt_to_initial_data!` now ends with a fill of the final mesh, which
+  changes no owned node here;
+- TreeAMR's fix that came with the rule, the projection of every patch's
+  copy on a mirror plane at an interpolated glue, concerns a vertex-like
+  dimension's wall planes and changes nothing here.
+
+`unified_tests.jl` holds this with TreeAMR's `isunified` (0.3.3): on
+every kind of face the package uses, the state and its rate are unified
+after each step, and so is a state gathered after a regrid. A set with a vertex-like dimension,
+which `WaveProblem` refuses today ([The layout](#the-layout)), would
+need the rule's calls, and that test would fail until it had them.
 
 ## The right-hand side
 
@@ -4085,11 +4125,12 @@ step is the field's right-hand side and the source.
   specs, and `simwatch.sh`, which they share, kept for those whose spec
   has not yet given their numbers on the cluster; each goes when it has.
 
-`Project.toml` requires TreeAMR 0.3 (for the element centering, for
+`Project.toml` requires TreeAMR 0.3.3 (for the element centering, for
 the forests of patches of its M17, which the annulus runs on, for
-locating a point in a patch, which the particles in the ball need, and
+locating a point in a patch, which the particles in the ball need, for
 its M22's positions, formed by `nodeposition` from the patch's low
-corner and the block's integer corner) and
+corner and the block's integer corner, and for `isunified`, which
+`unified_tests.jl` asserts) and
 Julia 1.13, as TreeWave does, and IMEXRungeKutta 1.4 (for `reuse`),
 which is not registered and comes from its repository through
 `[sources]`, as in TreeHydro; `test/Project.toml` names it the same way.
@@ -4173,6 +4214,12 @@ one thread on CI, is otherwise silent until its summary.
   change the mesh, and at the recommended thresholds it matches the
   uniform run at the cap to `1.01` with at most 82% (cap 2) and 65% (cap
   3) of its node-steps. About 36 s at one thread.
+- `unified_tests.jl`: TreeAMR's `isunified` holds for the state and
+  its rate after each of four steps on a refined brick in 2D and 3D, a
+  reflecting refined box, the annulus and the seven-patch ball with
+  Dirichlet and radiative outer faces, nor of a state gathered after a
+  regrid, periodic and reflecting ([A unified state](#a-unified-state)).
+  About two minutes alone at four threads, most of it compilation.
 - `annulus_tests.jl`: the four-patch annulus — without a metric the
   ring's right-hand side is the brick's bit for bit, for `P = 2, 3`, with
   and without truncation; the coefficient set is the geometry at the
