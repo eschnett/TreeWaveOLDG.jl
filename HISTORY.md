@@ -2275,6 +2275,14 @@ patches.
   but moves a fit over three quarters of one by up to 0.0034. With it
   the standard window closes to `3·10⁻⁴` at `d/4` at all three charges,
   confirmed here; the reading as the eccentricity is withdrawn.
+- 2026-12-02: the movie's rerun with the predictor's drag (job 622452)
+  reached `t = 72` in 12.6 hours on the movie's orbit, `d = 0.7124` at
+  the end against 0.7134. With the order `v⁴`, its loss rate stays at
+  the circular power's to `10⁻³` through `d = 0.765`, about `8·10⁻⁴`
+  above it, where the movie's fell 0.0065 behind: what the paper
+  session's model of the missing drag predicted, at 1.0 to 1.4 times its
+  size. The open question of the deficit is closed (`CODE.md`, "The
+  movie" under "Measured results").
 - 2026-11-27: the owner dropped the question of the first `d/8` job's
   failure in UCX's memory registration, and of whether memory grows on
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on

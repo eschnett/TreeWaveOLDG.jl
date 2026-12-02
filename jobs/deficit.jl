@@ -15,15 +15,15 @@
 #   mesh allows; the converse;
 # - `drag`: the movie's binary itself, `v = 0.2` to `t = 72`, with the
 #   predictor's drag (`--predictor-drag=0.93`, "The predictor's drag"),
-#   whose deficit with the energy's order `v⁴` should stay within `10⁻³`
-#   through `d = 0.78` if the drag is what remains.
+#   whose deficit with the energy's order `v⁴` stays within `10⁻³`
+#   through `d = 0.765`, where the movie's fell 0.0065 behind.
 #
 # All as the movie: the predictor's `ä` in the source, the orbit's plane
 # halfway between element faces, the hand-over over one orbit; `fast`
 # and `scaled` then two whole orbits, `drag` the movie's span, about 15
-# hours. A row every second step. Neither alone set the
+# hours (12.6). A row every second step. Neither alone set the
 # deficit: the energy lacked the interaction's order `v⁴`, and the rest
-# follows the predictor's missing drag ("The movie" under "Measured
+# was the predictor's missing drag ("The movie" under "Measured
 # results" in `CODE.md`). One AMD node per run:
 #
 #     simlaunch submit <study> jobs/deficit.jl --site symmetry --run fast

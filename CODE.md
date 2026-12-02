@@ -6915,8 +6915,39 @@ has, `d` times `3/4` in `scaled`:
   cancel, as with the standard window on the prescribed circle ("Which
   `ä` the forces should read"), and at 3.2 they no longer do. In its
   fits, over two orbits weighted by `cos²`, what is left after both is
-  within 0.0009 in all three runs. A rerun of the movie with the drag is
-  the test **(proposed)**.
+  within 0.0009 in all three runs.
+- **With the drag nothing grows.** `jobs/deficit.jl`'s `drag` (Symmetry,
+  2026-12-01, study `twoldg-469bce7`, job 622452, 12.6 hours on one AMD
+  node) is the movie's binary on the movie's grid with
+  `--predictor-drag=0.93`, logging `a`, `ȧ` and the order `v⁴` in its
+  energy. Its orbit is the movie's to `2·10⁻⁶` in `d` at `t = 36`, and
+  ends at `d = 0.7124` at `t = 72` against the movie's 0.7134. Its
+  deficit, in the same fits with the order `v⁴`, and with the Schott
+  term `E_S = −(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)` ("The order `v⁴`" under "The
+  breathing instability"):
+
+  | after the hand-over | `d` | `v` | to order `v²` | with `v⁴` | with `v⁴` and `E_S` | movie, with `v⁴` |
+  |---|---|---|---|---|---|---|
+  | 10.8 | 0.933 | 0.207 | 0.0082 | −0.0008 | −0.0010 | −0.0005 |
+  | 17.7 | 0.906 | 0.210 | 0.0086 | −0.0009 | −0.0010 | −0.0003 |
+  | 24.3 | 0.879 | 0.213 | 0.0092 | −0.0008 | −0.0011 | +0.0005 |
+  | 30.6 | 0.851 | 0.217 | 0.0101 | −0.0007 | −0.0008 | +0.0014 |
+  | 36.7 | 0.823 | 0.220 | 0.0109 | −0.0005 | −0.0008 | +0.0027 |
+  | 42.4 | 0.794 | 0.224 | 0.0118 | −0.0006 | −0.0009 | +0.0040 |
+  | 47.8 | 0.765 | 0.228 | 0.0129 | −0.0002 | −0.0005 | +0.0065 |
+
+  The loss rate is the circular power's to `10⁻³` through `d = 0.765`,
+  as the paper's session's model said. It is about `8·10⁻⁴` above it
+  throughout, an offset that does not grow with `R₂/d` as a drag
+  overcorrected would, and that the runs without the drag share beyond
+  the model: the movie and `fast` by about `−7·10⁻⁴` in their first
+  orbit, `scaled`, with `hₑ`, `ℓ` and the window `4/3` as large, by
+  `+4·10⁻⁴` to `+9·10⁻⁴`. It is an error of order `10⁻³` of the grid,
+  `ℓ` or the window, not of the drag's 0.93. What the drag removes, 0.0003 growing to 0.0067, is 1.0 to 1.4
+  times that model's 0.0002 to 0.0047, as on the prescribed circle
+  ("Which `ä` the forces should read"). With `E_S` the fits over one
+  orbit alternate by about 0.0009 with where they start, by less
+  without; the neighbours' means do not.
 
 **The waves are the retarded field's of the recorded path.** Behind the
 front, `|Φ₁₁|` falls as `1/r` from `2.1·10⁻³` at `r = 10` to
@@ -8578,8 +8609,9 @@ interaction's energy is `−(Q₁Q₂/4πd)(1 + 3v²/2 − 33v⁴/8)`. Without t
 last term a slowly shrinking circular orbit of charges `±q` seems to
 lose energy too slowly by `(99/8)(q²/4π)v²/(Md)` of the rate, 0.04q² at
 `d = 1`, `v = 0.2`. The paper's session found it (2026-12-01): it is
-most of the inspiral's growing deficit against the circular power ([The
-movie](#the-movie-1) under "Measured results"). `orbit_diagnostics`
+most of the inspiral's growing deficit against the circular power, and
+the predictor's drag takes off the rest ([The movie](#the-movie-1) under
+"Measured results"). `orbit_diagnostics`
 adds it given the accelerations and their rates, and `bin/binary.jl` and
 `bin/inspiral_movie.jl` pass the solved ones: logs with an `energy4` row
 hold it in `energy`, and `energy4` alone. The loss rates above and in
@@ -8930,8 +8962,3 @@ TreeHydro's ([On a device](#on-a-device)).
   it predicts. So with the standard window either reading costs less
   than `10⁻³`; what the loop model makes of the term is not known
   **(open)**.
-- Whether the inspiral's loss rate stays within `10⁻³` of the circular
-  power through `d = 0.78` with the energy's order `v⁴` and the
-  predictor's drag, as the paper's session's model of `σ` says; without
-  the drag it falls 0.0065 behind ([The movie](#the-movie-1) under
-  "Measured results").
