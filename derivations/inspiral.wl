@@ -93,24 +93,52 @@ check["at v = 0.2 they radiate 0.9640 of the dipole's (CODE.md, \"Diagnostics\")
 
    The orbital energy of `orbit_diagnostics` is that of the Lagrangian
 
-       L = -M/γ₁ - M/γ₂ + K/d - (κ/d) V,
+       L = -M/γ₁ - M/γ₂ + K/d - (κ/d) V + κ L₄,
        V = ½(v₁² + v₂²) - ½(v₁⋅v₂ - (n⋅v₁)(n⋅v₂)),
 
-   exact in the kinetic terms and Newton's force, and to O(κv²) in the
-   scalar interaction. In the centre-of-mass frame of equal masses,
+   exact in the kinetic terms and Newton's force, and to O(κv⁴) in the
+   scalar interaction: L₄ is `_lagrangian4` of `src/diagnostics.jl`, which
+   holds the accelerations. In the centre-of-mass frame of equal masses,
    v₁ = -v₂ = w/2 with w the relative velocity: w² = ḋ² + d²φ̇² and
-   V = 3w²/8 - ḋ²/8. *)
+   V = 3w²/8 - ḋ²/8. L₄ in the polar coordinates d, φ holds d̈ (ddd) and
+   φ̈ (phdd) besides. *)
 
 w2 = dd^2 + d^2 phd^2;
-lag = -2 M Sqrt[1 - w2/4] + K/d - (kappa/d) (3 w2/8 - dd^2/8);
+lag2 = -2 M Sqrt[1 - w2/4] + K/d - (kappa/d) (3 w2/8 - dd^2/8);
+
+lagrangian4[p1_, v1_, a1_, p2_, v2_, a2_] := Module[
+    {rv = p1 - p2, r, n, nv1, nv2, na1, na2, v1s, v2s, v12, u1, u2},
+    r = Sqrt[rv . rv]; n = rv/r;
+    nv1 = n . v1; nv2 = n . v2; na1 = n . a1; na2 = n . a2;
+    v1s = v1 . v1; v2s = v2 . v2; v12 = v1 . v2;
+    u1 = v1s - nv1^2; u2 = v2s - nv2^2;
+    -(v1s - v2s)^2/(8 r) - (v1s + v2s) (v12 - nv1 nv2)/(4 r) -
+        nv2 (v1 . a1)/2 + nv1 (v2 . a2)/2 +
+        (na1 u2 - na2 u1 - r na1 na2 - r (a1 . a2) - 2 nv1 (v1 . a2) +
+            2 nv2 (v2 . a1) + (u1 u2 + 2 v12^2 - 4 nv1 nv2 v12 +
+            2 nv1^2 nv2^2)/r)/8];
+lag4 = Module[{p1, v1, a1},
+    p1 = (rr[t]/2) {Cos[ph[t]], Sin[ph[t]], 0};
+    v1 = D[p1, t]; a1 = D[v1, t];
+    Simplify[lagrangian4[p1, v1, a1, -p1, -v1, -a1] /.
+        {rr''[t] -> ddd, rr'[t] -> dd, rr[t] -> d, ph''[t] -> phdd, ph'[t] -> phd},
+        d > 0]];
+lag = lag2 + kappa lag4;
+onCircle = {dd -> 0, ddd -> 0, phdd -> 0};
+check["L₄ on a circle is 11d³φ̇⁴/128",
+    zeroQ[(lag4 /. onCircle) - 11 d^3 phd^4/128]];
 check["V is the diagnostics' V for v₁ = -v₂ = w/2",
     Module[{w = {w1, w2c, 0}, n = {1, 0, 0}, v1, v2},
         v1 = w/2; v2 = -w/2;
         zeroQ[(v1 . v1 + v2 . v2)/2 - (v1 . v2 - (n . v1) (n . v2))/2 -
             (3 (w . w)/8 - (n . w)^2/8)]]];
 
-lagCircle = lag /. dd -> 0;
-circularSeparation = (K + 3 kappa x/2) s/(2 M x);
+(* On a circle every partial derivative of L is constant, so the radial
+   equation of the higher-order Lagrangian, ∂L/∂d - d/dt ∂L/∂ḋ +
+   d²/dt² ∂L/∂d̈ = 0, is ∂L/∂d = 0, and its energy,
+   Σ q̇(∂L/∂q̇ - d/dt ∂L/∂q̈) + q̈ ∂L/∂q̈ - L, is φ̇ ∂L/∂φ̇ - L. *)
+lagCircle = lag /. onCircle;
+circularSeparation = (K + 3 kappa x/2 - 33 kappa x^2/8) s/(2 M x);
 toX = {v -> Sqrt[x]};
 check["d(x) is the circular orbit: ∂L/∂d = 0 at φ̇ = 2v/d",
     zeroQ[(D[lagCircle, d] /. phd -> 2 v/d /. d -> circularSeparation /.
@@ -118,8 +146,9 @@ check["d(x) is the circular orbit: ∂L/∂d = 0 at φ̇ = 2v/d",
 
 energyOf = (phd D[lagCircle, phd] - lagCircle - 2 M) /. phd -> 2 v/d;
 circularEnergy = 2 M (s - 1);
-check["E on the circle is the diagnostics' 2M(γ - 1) - K/d - (κ/d)(3v²/2)",
-    zeroQ[energyOf - (2 M (1/Sqrt[1 - v^2] - 1) - K/d - kappa (3 v^2/2)/d)]];
+check["E on the circle is the diagnostics' 2M(γ - 1) - K/d - (κ/d)(3v²/2 - 33v⁴/8)",
+    zeroQ[energyOf - (2 M (1/Sqrt[1 - v^2] - 1) - K/d -
+        kappa (3 v^2/2 - 33 v^4/8)/d)]];
 check["E on the circular orbits is 2M(1/γ - 1)",
     zeroQ[(energyOf /. d -> circularSeparation /. s -> Sqrt[1 - x] /. v -> Sqrt[x]) -
         (circularEnergy /. s -> Sqrt[1 - x])]];
@@ -142,19 +171,22 @@ ddotRatio = Module[{dsep = circularSeparation /. s -> Sqrt[1 - v^2] /. x -> v^2,
     flux = Q^2 (2 v/dsep)^2/Pi fluxSum[1, -1, v, 4, 6]/4;
     (-flux/(circularEnergySlope /. s -> Sqrt[1 - v^2] /. x -> v^2)) /
         (-(2 Q/M)^2 K/(6 Pi dsep^2))];
-check["ḋ is 1 - 17v²/10 + (302/35 + 3κ/4K)v⁴ of the leading order",
+check["ḋ is 1 - 17v²/10 + (302/35 + 39κ/8K)v⁴ of the leading order",
     zeroQ[Normal[Series[ddotRatio /. kappa -> eps K, {v, 0, 4}]] -
-        (1 - 17 v^2/10 + (302/35 + 3 eps/4) v^4)]];
+        (1 - 17 v^2/10 + (302/35 + 39 eps/8) v^4)]];
 
-(* The radial frequency. About a circular orbit at fixed angular
+(* The radial frequency, of the Lagrangian to O(κv²): L₄'s part of it,
+   O(κv⁴/K), is below 10⁻⁵ of Ω_r for M7's binary, and a fit at Ω_r over
+   five orbits does not see it. About a circular orbit at fixed angular
    momentum J = ∂L/∂φ̇, δJ = 0 gives δφ̇ = -(L_{dφ̇}/L_{φ̇φ̇}) δd, and the
    radial equation d/dt ∂L/∂ḋ = ∂L/∂d to first order
    L_{ḋḋ} δd̈ = (L_{dd} - L_{dφ̇}²/L_{φ̇φ̇}) δd. *)
-wr2 = -(D[lag, d, d] - D[lag, d, phd]^2/D[lag, phd, phd])/D[lag, dd, dd] /. dd -> 0;
+separation2 = (K + 3 kappa x/2) s/(2 M x);
+wr2 = -(D[lag2, d, d] - D[lag2, d, phd]^2/D[lag2, phd, phd])/D[lag2, dd, dd] /. dd -> 0;
 radialRatio2 = (1 - x) (2 K + 3 kappa x)^2/
     ((2 K - kappa x) (2 K - 3 kappa x + 6 kappa x^2));
 check["(Ω_r/Ω)² on the circular orbits",
-    zeroQ[(wr2/phd^2 /. phd -> 2 v/d /. d -> circularSeparation /. s -> Sqrt[1 - x] /.
+    zeroQ[(wr2/phd^2 /. phd -> 2 v/d /. d -> separation2 /. s -> Sqrt[1 - x] /.
         v -> Sqrt[x]) - radialRatio2]];
 check["without the scalar interaction Ω_r = Ω/γ",
     zeroQ[(radialRatio2 /. kappa -> 0) - (1 - x)]];

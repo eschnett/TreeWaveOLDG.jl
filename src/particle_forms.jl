@@ -2102,13 +2102,13 @@ end
 # d: the separation of the circular orbit at speed v.
 function _circular_separation(M, K, κ, x, s)
     T = typeof(x)
-    return (T(2) * K * s + T(3) * κ * x * s) / (T(4) * M * x)
+    return (T(8) * K * s + T(-33) * κ * x^2 * s + T(12) * κ * x * s) / (T(16) * M * x)
 end
 
 # dE/dd: the orbital energy's slope along the circular orbits.
 function _circular_energy_slope(M, K, κ, x, s)
     T = typeof(x)
-    return (T(8) * M^2 * x^2) / (T(-2) * K * x + T(4) * K + T(3) * κ * x^2)
+    return (T(-32) * M^2 * x^2) / (T(8) * K * x + T(-16) * K + T(99) * κ * x^3 + T(-78) * κ * x^2)
 end
 
 # (Ω_r/Ω)²: the radial frequency's square over the orbit's.

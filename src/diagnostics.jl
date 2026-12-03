@@ -191,14 +191,17 @@ the orbital `energy` of [`orbit_diagnostics`](@ref), the `flux` of
 An inspiral along the circular orbits has `Ω̇ = domega · ddot`.
 
 The orbits are those of the Lagrangian whose energy `orbit_diagnostics`
-gives, `-Σ M/γ + K/d - (Q₁Q₂/4πd) V`: exact in the kinetic terms and
-Newton's force, to `O(κv²)` in the scalar interaction, `κ = Q₁Q₂/4π`.
-On them `d = (K + 3κv²/2)/(2Mγv²)`, `E = 2M(1/γ - 1)`,
-`dE/dd = 8M²v⁴/(4K - 2Kv² + 3κv⁴)` and
-`(Ω_r/Ω)² = (1 - v²)(2K + 3κv²)²/((2K - κv²)(2K - 3κv² + 6κv⁴))`, the
-closed forms of `derivations/inspiral.wl` (generated into
-`particle_forms.jl`). Left out are the scalar interaction's `κv⁴`
-terms, about `10⁻⁵` of the rate for the first run's binary, and the
+gives with the accelerations, `-Σ M/γ + K/d - (Q₁Q₂/4πd) V + κL₄`:
+exact in the kinetic terms and Newton's force, to `O(κv⁴)` in the scalar
+interaction, `κ = Q₁Q₂/4π`, with `L₄` the order `v⁴` of
+[`interaction_energy4`](@ref), `11d³Ω⁴/128` on a circle. On them
+`d = (K + 3κv²/2 - 33κv⁴/8)/(2Mγv²)` and `E = 2M(1/γ - 1)`, whose
+`dE/dd` follows, the closed forms of `derivations/inspiral.wl` (generated
+into `particle_forms.jl`); the order `v⁴` moves the rate by
+`(33/8)(κ/K)v⁴`, about `3·10⁻⁵` for the first run's binary. The radial
+frequency is the Lagrangian's to `O(κv²)`,
+`(Ω_r/Ω)² = (1 - v²)(2K + 3κv²)²/((2K - κv²)(2K - 3κv² + 6κv⁴))`; the
+order `v⁴` moves it by about `10⁻⁵`. Left out of the rate is the
 adiabatic `(ḋ/d)/Ω`, about `2·10⁻⁴` ("Diagnostics" in `CODE.md`). At
 `v = 0.2` the rate is 0.9446 of [`dipole_ddot`](@ref)'s.
 """

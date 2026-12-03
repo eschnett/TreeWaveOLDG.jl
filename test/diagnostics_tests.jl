@@ -129,26 +129,27 @@ end
     # Guards `circular_orbit` (`derivations/inspiral.wl`): at M6b's binary
     # its rate and flux are those of the Bessel integrals and the circular
     # orbits evaluated in Wolfram; at small `v` its rate over the leading
-    # order follows `1 - 17v²/10 + (302/35 + 3κ/4K)v⁴`; its energy is
-    # `orbit_diagnostics`' on `newtonian_binary`'s circle, whose speed it
-    # finds to the `O(κv²)` by which the predictor's boosted static field
-    # differs from the Lagrangian; and `Ω_r` is `Ω/γ` but for the scalar
-    # interaction. Unequal masses are refused.
+    # order follows `1 - 17v²/10 + (302/35 + 39κ/8K)v⁴`; its energy is
+    # `orbit_diagnostics`' with the order `v⁴` on `newtonian_binary`'s
+    # circle, whose speed it finds to the `(33/32)(|κ|/Md)v²` by which the
+    # predictor's boosted static field, without the order `v⁴`, differs from
+    # the Lagrangian, the energy to the matching `4·10⁻⁵`; and `Ω_r` is `Ω/γ`
+    # but for the scalar interaction. Unequal masses are refused.
     q = sqrt(0.005)
     ms = (ParticleModel(; Q=q, ℓ=1e-3, M=1.0), ParticleModel(; Q=-q, ℓ=1e-3, M=1.0))
     f = NewtonianForce(0.08204)
     o = circular_orbit(ms, f, 0.9988)
-    @test o.v ≈ 0.20007991215524030858 rtol = 1e-15
-    @test o.flux ≈ 3.2859782909181977135e-6 rtol = 1e-14
-    @test o.ddot ≈ -8.2025969464704114382e-5 rtol = 1e-14
-    @test o.ddot / dipole_ddot(ms, f, 0.9988) ≈ 0.94463782694237067689 rtol = 1e-14
+    @test o.v ≈ 0.20008306949540984703 rtol = 1e-15
+    @test o.flux ≈ 3.2861830357950987977e-6 rtol = 1e-14
+    @test o.ddot ≈ -8.2023314916778508912e-5 rtol = 1e-14
+    @test o.ddot / dipole_ddot(ms, f, 0.9988) ≈ 0.94460725630236090113 rtol = 1e-14
     @test o.omega ≈ 2o.v / 0.9988 rtol = 1e-15
     @test 0.979 < o.omega_r / o.omega < 0.9795
     K = binding_constant(ms, f)
     ε = -q^2 / 4π / K
     for d in (40.0, 60.0)
         od = circular_orbit(ms, f, d)
-        series = 1 - 17od.v^2 / 10 + (302 / 35 + 3ε / 4) * od.v^4
+        series = 1 - 17od.v^2 / 10 + (302 / 35 + 39ε / 8) * od.v^4
         @test abs(od.ddot / dipole_ddot(ms, f, d) - series) < 30 * od.v^6
         # The scalar interaction's first order is `(5κ/2K) v²`.
         first = sqrt(1 - od.v^2) * (1 - 5ε * od.v^2 / 2)
@@ -158,9 +159,10 @@ end
         fv, motion = newtonian_binary(ms, 1.0, v)
         trs = motion.path(0.0)
         oc = circular_orbit(ms, fv, 1.0)
-        @test oc.v ≈ v rtol = 1e-4 * v^2
+        @test oc.v ≈ v rtol = 6e-4 * v^2
         @test oc.energy ≈ orbit_diagnostics(ms, fv, map(tr -> tr.z, trs),
-                                            map(tr -> tr.v, trs)).energy rtol = 1e-5
+                                            map(tr -> tr.v, trs), map(tr -> tr.a, trs),
+                                            map(tr -> tr.ȧ, trs)).energy rtol = 6e-5
     end
     heavy = (ms[1], ParticleModel(; Q=-q, ℓ=1e-3, M=2.0))
     @test_throws ArgumentError circular_orbit(heavy, f, 1.0)
