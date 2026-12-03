@@ -31,6 +31,7 @@ bi = "bin/binary.jl --levels=3 --w0=4 --R1=100 --hshell=1 --rx1=200 --rx2=210 --
  checkpoints = true,
  restart = (to = "--checkpoint", from = "--restart-from", walltime = "--walltime",
             margin = "0:20:00", continue_code = 3),
- site = (symmetry = (time = "24:00:00", queue = "amdq"),),
+ site = (symmetry = (time = "24:00:00", queue = "amdq"),
+         trillium = (time = "24:00:00",)),
  after = (cmd = raw"for d in $SIMLAUNCH_JOBDIRS; do echo \"== $d\"; tail -n 40 \"$d/output.log\"; done",),
  run = [(label = "orbits-h4", cmd = "$bi --hdiv=4 --flux=flux-orbits-h4.tsv")])
