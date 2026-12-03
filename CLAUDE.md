@@ -244,6 +244,16 @@ modes in seconds:
 julia --project=. -t 4,0 bin/breathing_loop.jl --q2=0.2 --split
 ```
 
+Which `ä` a closure's forces should read ("Which `ä` the forces should
+read"): `bin/addot_mismatch.jl` runs the binary's prescribed circle
+twice side by side, one source with a misstated `ä`; on Symmetry
+`jobs/addot_mismatch.jl`, 16 minutes a run at `d/2`. The run below
+takes about two minutes on four threads:
+
+```bash
+julia --project=. -t 4,0 bin/addot_mismatch.jl --hdiv=2 --levels=2 --tend=0.25 --fevery=4
+```
+
 The flux through spheres ("Diagnostics"): `bin/prescribed.jl --flux=FILE`
 writes it beside the retarded field's, and `bin/flux.jl` gives the
 retarded flux against the dipole power at several speeds (seconds), or
@@ -584,9 +594,12 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   unless the predictor takes a drag (`--predictor-drag=0.93`), which
   the standard window does not notice. The released orbit is eccentric, `e ≈ 0.04q²`, so compare
   loss rates fitted over the same span from `t = 8`, with the energy's
-  velocity terms, which logs before 607e557 lack. Check a new charge,
-  window or order with `bin/breathing_loop.jl` before a long run ("The
-  breathing instability", "The energy's velocity terms").
+  velocity terms to order `v⁴`: logs before 607e557 lack them, and logs
+  without an `energy4` row lack the order `v⁴`, about `0.04q²` of the
+  rate; over less than an orbit, fit `E` plus the Schott term
+  `−(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)`. Check a new charge, window or order with
+  `bin/breathing_loop.jl` before a long run ("The breathing
+  instability", "The energy's velocity terms", "The order `v⁴`").
 - **The asserted rates are measurements.** If one moves, re-measure and
   update "Measured results" rather than widen a tolerance.
 

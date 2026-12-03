@@ -51,9 +51,10 @@
 # Every `every` steps it prints one row per quantity, `bin/dynamic.jl`'s
 # columns:
 #
-# - the orbit (`orbit_diagnostics`): `d`, `ddot`, `phase`, `omega`,
-#   `energy`, the centre of mass's distance from `o` (`com`) and the
-#   momentum's norm (`momentum`);
+# - the orbit (`orbit_diagnostics`, with the solved `a` and `ȧ`): `d`,
+#   `ddot`, `phase`, `omega`, `energy`, its order `v⁴` (`energy4`), the
+#   centre of mass's distance from `o` (`com`) and the momentum's norm
+#   (`momentum`);
 # - per particle `k`, the remainder's force along the inward radius
 #   (`Fr<k>`, toward the centre of mass), the velocity (`Ft<k>`) and their
 #   normal (`Fn<k>`);
@@ -220,10 +221,13 @@ function binary_evolve(backend)
         t0 = time()
         zv = particle_state(u, p)
         zs, vs = map(first, zv), map(last, zv)
-        od = orbit_diagnostics(ms, f, zs, vs)
+        jets = prescribed ? past.path(t) :
+               (motion.scratch.last === nothing ? past.path(t) : motion.scratch.last.trajs)
+        od = orbit_diagnostics(ms, f, zs, vs, map(j -> j.a, jets), map(j -> j.ȧ, jets))
         for (name, value) in (("d", od.d), ("ddot", od.ddot), ("phase", od.phase),
                               ("omega", od.omega), ("energy", od.energy),
-                              ("com", norm(od.centre - o)), ("momentum", norm(od.momentum)))
+                              ("energy4", od.energy4), ("com", norm(od.centre - o)),
+                              ("momentum", norm(od.momentum)))
             emit(tag..., t, name, value)
         end
         Fg = particle_forces(p, u, t)
@@ -234,8 +238,6 @@ function binary_evolve(backend)
             emit(tag..., t, "Ft$k", dot(Fg[k], τ))
             emit(tag..., t, "Fn$k", dot(Fg[k], cross(ρ, τ)))
         end
-        jets = prescribed ? past.path(t) :
-               (motion.scratch.last === nothing ? past.path(t) : motion.scratch.last.trajs)
         for k in 1:2, (name, s) in (("a", :a), ("ad", :ȧ), ("add", :ä), ("a3", :a⃛),
                                      ("a4", :a⃜))
             x = getfield(jets[k], s)

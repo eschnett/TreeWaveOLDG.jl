@@ -2129,6 +2129,62 @@ patches.
   this branch and to open the pull request against it. `solve_state`
   now carries the corrected source's running mean, so a checkpoint
   holds it.
+- 2026-11-29: the session writing the scalar particles' paper proposed
+  that the forces read the predictor's `ä` too, so that the solve
+  drops `d²E/dt² = 0` and three of its nine unknowns per particle. Its
+  argument was that the remainder keeps the near field of
+  `ä − ä_pred`, where the grid resolves it at the other particle. The
+  owner asked for comments, without changes. The review here argued the
+  opposite: the source is written with `ä_pred`, so the total field
+  would relax to `ä_pred`'s near field, and the solved `ä` in the
+  forces would restore the actual one. The owner asked for a test of
+  the two arguments. `bin/addot_mismatch.jl` runs the binary's
+  prescribed circle with the source's `ä` misstated beside one that
+  states it right, and `jobs/addot_mismatch.jl` ran it (study
+  `twoldg-d230e36`, job 620635).
+
+  Neither argument held. With the forces reading the source's `ä`, the
+  error along `δä` is `0.52 δä/ä` of the radiation reaction; with the
+  actual `ä` it is `0.84 δä/ä`. Both are the same at `d/2` and `d/4`
+  and linear in `δä`. So the proposal's reading is the nearer one, but
+  for a reason it did not give: the remainder does not keep the near
+  field, and the field also has a part neither argument foresaw. Along
+  the orbit this `δä`, which lies along `ä`, does not tell the two
+  apart. `CODE.md`, "Which `ä` the forces should read" under "The
+  breathing instability". The proposal itself is not decided.
+- 2026-11-30: from the radial coefficients the write-up had estimated
+  what the predictor's bias toward `ȧ` costs along the orbit at
+  `q² = 0.2`: 0.6 % of the radiation reaction when the forces read the
+  solved `ä`, and 0.36 % when they read the predictor's. The owner asked
+  to confirm or cut the two, with runs along `ȧ` in both windows.
+  `bin/addot_mismatch.jl` gained `--direction=adot` and `--window`
+  (study `twoldg-470f994`, job 621912). Along `ȧ` the coefficients are
+  0.78 and 0.62, so the numbers become 0.54 % and 0.43 %. The first
+  estimate held for the solved `ä`, not for the predictor's, since the
+  error does not simply turn with `δä`. The wide window doubles both
+  readings' error, and the time it takes to settle, which points to
+  where the window cuts `σ` off. But the predictor's drag, which takes
+  the bias out, had moved the standard window's force by only
+  `2·10⁻⁴`, and the wide window's the other way. So the numbers give the
+  cost of the bias's `ä` alone, and what offsets it is open. `CODE.md`,
+  "Which `ä` the forces should read".
+- 2026-11-30, later: the session writing the scalar particles' paper
+  modelled `σ` without a grid and put the offset down to the predictor's
+  `a⃛` and `a⃜`, which miss by 4 and 13.5 times as much of themselves as
+  its `ä` does; it asked for a run in that pattern. The owner had it
+  committed and submitted: `--direction=drag` (study `twoldg-4625bc5`,
+  job 621954), in both windows and at `ε = 1` and 0.25. Their part of
+  `σ` cancels `ä`'s in the standard window, to `−0.110 δä/ä` reading the
+  solved `ä` and `+0.009` reading the source's, and in the wide one
+  turns the drag into a push of 4.47 and 4.59, within 15 % of the model.
+  The paper's session also found that the comparison with the drag runs
+  had left out a factor 2: `F_t`/dip is in units of the dipole's force,
+  twice one particle's radiation reaction. With both corrections the
+  drag runs move by 1.1 to 1.3 times what this test predicts, and the
+  disagreement is gone. The bullet that recorded it, and the estimate of
+  0.54 % and 0.43 % as the bias's cost, became the cost of its `ä` alone
+  beside the whole pattern's. `CODE.md`, "Which `ä` the forces should
+  read".
 - 2026-11-21: Erik Schnetter asked for the movie again with M6b's binary
   inspiralling under its forces in place of the forced circle. At M6b's
   `q² = 0.005` the orbit would take `t ≈ 2500` to shrink to `d = 0.7`,
@@ -2173,6 +2229,60 @@ patches.
   charges' distance from the centre so that beyond the one the field is
   the data's alone and inside the other the force's alone; the panels of
   the modes and of `d` shade the same spans (`CODE.md`, "The movie").
+- 2026-11-30: the session writing the scalar particles' paper found that
+  the movie's loss rate, against the exact circular power at the
+  orbit's speed, falls from 0.994 in the first orbit after the hand-over
+  to 0.983 in the fourth, about as `d⁻⁵`. It asked whether that follows
+  the speed or the window, `hₑ` and `ℓ`, which grow in units of `d`, and
+  proposed two binaries at `d = 1`: one at the fourth orbit's speed, one
+  with the geometry scaled by `4/3`. The owner had them submitted,
+  `jobs/deficit.jl` (study `twoldg-c0ea2a8`, jobs 622176 and 622177).
+  Neither alone explained it: each raises the deficit about 1.5 times,
+  and the two together account for about 80 % of the movie's growth.
+  The analysis here also found that a whole orbit's fit moves by about
+  0.005 with where the orbit starts, and averaged windows half an orbit
+  apart to cancel it. `CODE.md`, "The movie" under "Measured results".
+- 2026-12-01: the session writing the scalar particles' paper explained
+  the deficit. `orbit_diagnostics`' energy had the interaction to order
+  `v²` only; the order `v⁴`, from the time-symmetric interaction, holds
+  `a` and `ȧ`, and is `−(33/8)(Q₁Q₂/4πd)v⁴` on a circle. Without it a
+  shrinking circle seems to lose energy too slowly by `0.197v²/d` at
+  `q² = 0.2`, and the fits gave `0.19v²/d`; it also made the fits over
+  one orbit depend on where they start. What remains, 0 to 0.0065, grows
+  with the window in units of `d` and follows its model of the
+  predictor's missing drag to 0.0009. It asked for the term in the
+  logged energy, for refits of the shorter runs behind the loss rates
+  with it, and for a rerun of the movie with the drag. The owner had the
+  message sent here. `interaction_energy4` now gives the term, by
+  automatic differentiation of the Lagrangian, which matches the paper
+  session's sympy derivation to rounding and gives `33/8` on the
+  circle, there also from `E = ωJ − L`; `orbit_diagnostics` adds it
+  given `a` and `ȧ`, and `bin/binary.jl` and `bin/inspiral_movie.jl`
+  log it. Fits here of the movie, `fast` and `scaled` with the term
+  agree with the paper session's. `CODE.md`, "The movie" under
+  "Measured results" and "The order `v⁴`" under "The breathing
+  instability".
+- 2026-12-01, later: the owner had the shorter runs' logs fetched and
+  the movie's binary rerun with the predictor's drag (`jobs/deficit.jl`'s
+  `drag`, study `twoldg-469bce7`, job 622452). Refitted from `t = 8` to
+  20 with the order `v⁴`, the standard window's loss rate is the
+  circular power's to `10⁻³` at `q² ≤ 0.05` and 0.36 % above it at 0.2;
+  its fall with the charge, `−0.023q²`, becomes a rise that follows the
+  release's eccentricity, about `0.5e`, in a fit shorter than an orbit.
+  The paper session had expected the fall mostly to go away, and found
+  why it had not: the fit lacked the Schott term
+  `E_S = −(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)`, which averages out over an orbit
+  but moves a fit over three quarters of one by up to 0.0034. With it
+  the standard window closes to `3·10⁻⁴` at `d/4` at all three charges,
+  confirmed here; the reading as the eccentricity is withdrawn.
+- 2026-12-02: the movie's rerun with the predictor's drag (job 622452)
+  reached `t = 72` in 12.6 hours on the movie's orbit, `d = 0.7124` at
+  the end against 0.7134. With the order `v⁴`, its loss rate stays at
+  the circular power's to `10⁻³` through `d = 0.765`, about `8·10⁻⁴`
+  above it, where the movie's fell 0.0065 behind: what the paper
+  session's model of the missing drag predicted, at 1.0 to 1.4 times its
+  size. The open question of the deficit is closed (`CODE.md`, "The
+  movie" under "Measured results").
 - 2026-11-27: the owner dropped the question of the first `d/8` job's
   failure in UCX's memory registration, and of whether memory grows on
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on

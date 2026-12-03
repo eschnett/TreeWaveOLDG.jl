@@ -3789,8 +3789,8 @@ and, for the flux, [`src/extraction.jl`](src/extraction.jl). The plan
 left open whether the diagnostics get a file of their own; they do,
 since they read the particles' state and nothing of the grid.
 
-**The orbit.** `orbit_diagnostics(models, interaction, zs, vs; normal)`
-gives the separation `d` and its rate, the phase of `z₁ − z₂` about
+**The orbit.** `orbit_diagnostics(models, interaction, zs, vs[, as,
+ȧs]; normal)` gives the separation `d` and its rate, the phase of `z₁ − z₂` about
 `normal` and its rate `ω = ((z₁ − z₂) × (v₁ − v₂))⋅n̂/d²`, the orbital
 energy `Σ M(γ − 1) − K/d − (Q₁Q₂/4πd) V` with the physical masses, the
 analytic binding and the scalar interaction's dependence on the
@@ -3800,7 +3800,12 @@ energy of the interaction's Lagrangian `(Q₁Q₂/4πd)(1 − V)`, from each
 charge's `dτ` and the field's retardation, `3v²/2` on a circle. Without
 `V`, which the energy lacked until 2026-11-26, an eccentric binary's
 energy swings around the orbit ("The energy's velocity terms" under "The
-breathing instability"). Then the centre of mass `Σ γMz/Σ γM` and the momentum `Σ γMv`. The
+breathing instability"). Given the accelerations `as` and their rates
+`ȧs`, the energy also holds the interaction's order `v⁴`,
+`Q₁Q₂/4π` times `interaction_energy4`, `+(33/8)v⁴/d` on a circle, which it
+lacked until 2026-12-01 and without which a shrinking orbit seems to
+lose energy too slowly ("The order `v⁴`" there); `energy4` is that part.
+Then the centre of mass `Σ γMz/Σ γM` and the momentum `Σ γMv`. The
 energy is the orbit's alone: the field's energy near the particles is
 not counted, and the remainder's force is not in `K`.
 
@@ -6893,6 +6898,104 @@ shows as an oscillation of `ḋ` about its trend of `1.6·10⁻³` rms,
 along the radius stays at `4·10⁻⁵`, against 0.36 when the first run
 broke down.
 
+**Its loss rate is the circular power's once the energy holds its order
+`v⁴`, less what the predictor's missing drag costs.** Fit
+`E = E₀ − κ∫P dt`, with the dipole power `P`, over one orbit, started
+every half orbit after the hand-over (`t = 15.7`), and take the mean of
+neighbouring fits. Set `κ` against `κ_circ(v)`, the power of two
+opposite charges on a circle at the orbit's speed from their retarded
+far field, in units of the dipole power (0.9626 at `v = 0.206`, 0.9579
+at 0.226). With the energy to order `v²`, as logged, the deficit
+`1 − κ/κ_circ` grows from 0.008 to 0.019 over the movie's orbits, about
+as `d⁻⁵`, and a fit over one orbit moves by about 0.005 with where it
+starts.
+
+`jobs/deficit.jl` (Symmetry, 2026-11-30, study `twoldg-c0ea2a8`, jobs
+622176 and 622177, one AMD node each) was to tell whether the speed or
+the geometry in units of `d` sets that growth, with two binaries
+released at `d = 1` as the movie's was, to two orbits past the
+hand-over:
+- **`fast`:** `v = 0.226`, the movie's fourth orbit's speed, on the
+  movie's grid; 8.6 hours.
+- **`scaled`:** `v = 0.2`, with the window, `hₑ` and `ℓ` `4/3` of the
+  movie's, the geometry of `d = 0.75`; 6.7 hours.
+
+Neither alone set it: each raised the deficit about 1.5 times. The
+paper's session then found the cause (2026-12-01): the energy lacked
+the scalar interaction's order `v⁴` ("The energy's velocity terms" under
+"The breathing instability"), which on a slowly shrinking circle is
+`(99/8)(q²/4π)v²/d` of the loss rate, 0.009 to 0.013 here. With it,
+from the logged `a` and `ȧ` (on the movie's log, which lacks them, from
+`d` and `ω` on a circle, which differ by 1 % of the term where both
+exist; without the Schott term, which moves a fit over a whole orbit
+by at most `1.1·10⁻³`), at `d_g`, the separation whose geometry the run
+has, `d` times `3/4` in `scaled`:
+
+| run | after the hand-over | `d` | `d_g` | `v` | deficit, logged | with `v⁴` |
+|---|---|---|---|---|---|---|
+| movie | 10.8 | 0.933 | 0.933 | 0.207 | 0.0084 | −0.0005 |
+| movie | 17.8 | 0.906 | 0.906 | 0.210 | 0.0093 | −0.0003 |
+| movie | 24.4 | 0.878 | 0.878 | 0.213 | 0.0105 | +0.0005 |
+| movie | 30.7 | 0.851 | 0.851 | 0.217 | 0.0122 | +0.0014 |
+| movie | 36.7 | 0.823 | 0.823 | 0.220 | 0.0140 | +0.0027 |
+| movie | 42.5 | 0.794 | 0.794 | 0.224 | 0.0164 | +0.0040 |
+| movie | 47.9 | 0.765 | 0.765 | 0.228 | 0.0194 | +0.0065 |
+| `fast` | 9.4 | 0.925 | 0.925 | 0.235 | 0.0127 | +0.0012 |
+| `fast` | 15.4 | 0.895 | 0.895 | 0.239 | 0.0146 | +0.0022 |
+| `scaled` | 10.8 | 0.933 | 0.700 | 0.207 | 0.0134 | +0.0045 |
+| `scaled` | 17.7 | 0.907 | 0.680 | 0.210 | 0.0155 | +0.0060 |
+
+- **The order `v⁴` is most of the deficit.** It takes off 0.009 to 0.013,
+  in the movie and in `fast` `0.19v²/d` against the circle's `0.197v²/d`,
+  and with it the fits over one orbit no longer alternate with where they
+  start: the movie's are +0.0001, −0.0012, +0.0006, +0.0004, +0.0023,
+  +0.0031, +0.0048 and +0.0081.
+- **What remains grows with the window in units of `d`,** from 0 to
+  0.0065 over the movie's orbits; `scaled`, whose window is `4/3` as
+  wide in units of `d`, starts at 0.0045. The runs had no drag in the
+  predictor, whose `ä`, `a⃛` and `a⃜` therefore miss the radiation
+  reaction ("The predictor's drag"). The paper's session's model of `σ`
+  without a grid, in that pattern at each orbit's `d` and `v` with the
+  window in units of `d`, gives 0.0002 to 0.0047 over the movie's orbits,
+  0.0019 and 0.0031 in `fast`, 0.0041 and 0.0052 in `scaled`: at
+  `R₂/d = 2.5` the parts of `σ` through `ä` and through `a⃛` and `a⃜`
+  cancel, as with the standard window on the prescribed circle ("Which
+  `ä` the forces should read"), and at 3.2 they no longer do. In its
+  fits, over two orbits weighted by `cos²`, what is left after both is
+  within 0.0009 in all three runs.
+- **With the drag nothing grows.** `jobs/deficit.jl`'s `drag` (Symmetry,
+  2026-12-01, study `twoldg-469bce7`, job 622452, 12.6 hours on one AMD
+  node) is the movie's binary on the movie's grid with
+  `--predictor-drag=0.93`, logging `a`, `ȧ` and the order `v⁴` in its
+  energy. Its orbit is the movie's to `2·10⁻⁶` in `d` at `t = 36`, and
+  ends at `d = 0.7124` at `t = 72` against the movie's 0.7134. Its
+  deficit, in the same fits with the order `v⁴`, and with the Schott
+  term `E_S = −(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)` ("The order `v⁴`" under "The
+  breathing instability"):
+
+  | after the hand-over | `d` | `v` | to order `v²` | with `v⁴` | with `v⁴` and `E_S` | movie, with `v⁴` |
+  |---|---|---|---|---|---|---|
+  | 10.8 | 0.933 | 0.207 | 0.0082 | −0.0008 | −0.0010 | −0.0005 |
+  | 17.7 | 0.906 | 0.210 | 0.0086 | −0.0009 | −0.0010 | −0.0003 |
+  | 24.3 | 0.879 | 0.213 | 0.0092 | −0.0008 | −0.0011 | +0.0005 |
+  | 30.6 | 0.851 | 0.217 | 0.0101 | −0.0007 | −0.0008 | +0.0014 |
+  | 36.7 | 0.823 | 0.220 | 0.0109 | −0.0005 | −0.0008 | +0.0027 |
+  | 42.4 | 0.794 | 0.224 | 0.0118 | −0.0006 | −0.0009 | +0.0040 |
+  | 47.8 | 0.765 | 0.228 | 0.0129 | −0.0002 | −0.0005 | +0.0065 |
+
+  The loss rate is the circular power's to `10⁻³` through `d = 0.765`,
+  as the paper's session's model said. It is about `8·10⁻⁴` above it
+  throughout, an offset that does not grow with `R₂/d` as a drag
+  overcorrected would, and that the runs without the drag share beyond
+  the model: the movie and `fast` by about `−7·10⁻⁴` in their first
+  orbit, `scaled`, with `hₑ`, `ℓ` and the window `4/3` as large, by
+  `+4·10⁻⁴` to `+9·10⁻⁴`. It is an error of order `10⁻³` of the grid,
+  `ℓ` or the window, not of the drag's 0.93. What the drag removes, 0.0003 growing to 0.0067, is 1.0 to 1.4
+  times that model's 0.0002 to 0.0047, as on the prescribed circle
+  ("Which `ä` the forces should read"). With `E_S` the fits over one
+  orbit alternate by about 0.0009 with where they start, by less
+  without; the neighbours' means do not.
+
 **The waves are the retarded field's of the recorded path.** Behind the
 front, `|Φ₁₁|` falls as `1/r` from `2.1·10⁻³` at `r = 10` to
 `5.1·10⁻⁴` at 40, and rises by 8 % as the orbit tightens. Its error
@@ -8182,6 +8285,123 @@ orbital energy lost against `∫P dt`:
   plausible but unchecked. To be useful, the estimator would need the
   jets low-passed to what the grid carries.
 
+**Which `ä` the forces should read.** With the predicted `ä` the
+source takes one `ä` and the forces in the equation of motion another,
+the solved one. `jobs/addot_mismatch.jl` (Symmetry, study
+`twoldg-d230e36`, job 620635, 2026-11-29, `twoldg-470f994`, job
+621912, and `twoldg-4625bc5`, job 621954, 2026-11-30) measures what
+each choice costs, with no solve in the loop. `bin/addot_mismatch.jl` runs the binary's prescribed circle
+(`d = 1`, `v = 0.2`, `q² = 0.005`) twice side by side from the
+circle's retarded field, to `t = 12`. With the standard window the grid
+is four nested cubes at `w0 = 4`. With the wide window, `2.5–5`, it is
+three at `w0 = 8`, the same box, so that the window's ball stays on the
+finest level.
+
+One run writes the source with the path's jets. The other misstates its
+`ä` by `|δä| = ε|ä|`:
+
+- along `ä` (`--direction=a`): `ä`, `a⃛` and `a⃜` scaled by `1 + ε`,
+  so that `δä = −εä`;
+- along `ȧ` (`--direction=adot`): `εΩ` times `ȧ`, `ä` and `a⃛` added
+  to them, so that `δä = −εΩȧ`;
+- in the pattern of the predictor's missing drag (`--direction=drag`):
+  `εΩ`, `4εΩ` and `13.5εΩ` times `ȧ`, `ä` and `a⃛` added to them, so
+  that `δä = −εΩȧ` again, with `a⃛` and `a⃜` off by 4 and 13.5 times
+  as much of themselves, as the predictor's are ("The predictor's
+  drag" below).
+
+In the first two the rates stay consistent with `ä`, so `σ` has no part
+through `∂Ψ/∂ä`; in the third it has.
+
+The paths are the same, so the first run's force is the right one.
+
+- Forces that read the actual `ä`, as `dynamic_residual` does, are off
+  by `Dgrid`: the second run's grid force less the first's.
+- Forces that read the source's `ä` are off by `Fsig = Dgrid − dF`.
+  Here `dF` is the own and the other particle's closed forms with the
+  actual `ä`, less the same with the source's.
+
+The table gives particle 1's forces along `δä`'s own direction: along
+the acceleration for `δä` along `ä`, along `v` for `δä` along `ȧ`. They
+are in units of the radiation reaction `(q²/12π)|ȧ|`, as means from
+`t = 4` to 12, or from 6 with the wide window. Particle 2's are the
+same, and `ε = −1` gives `ε = 1`'s rows negated to seven digits. A run
+took 16 minutes on a node at `d/2`, 49 at `d/4` and 24 with the wide
+window.
+
+| `δä` along | window | `ε` | `hₑ` | `dF` | `Dgrid` | `Fsig` | across |
+|---|---|---|---|---|---|---|---|
+| `ä` | standard | 1 | `d/2` | −0.319 | −0.833 | −0.514 | −0.022 |
+| `ä` | standard | 1 | `d/4` | −0.319 | −0.835 | −0.516 | −0.022 |
+| `ä` | standard | 0.25 | `d/2` | −0.080 | −0.208 | −0.128 | −0.0055 |
+| `ȧ` | standard | 1 | `d/2` | −0.158 | −0.778 | −0.621 | +0.023 |
+| `ȧ` | wide | 1 | `d/2` | −0.158 | −1.426 | −1.269 | +0.226 |
+| drag | standard | 1 | `d/2` | −0.119 | −0.110 | +0.009 | −0.020 |
+| drag | standard | 0.25 | `d/2` | −0.030 | −0.028 | +0.002 | −0.005 |
+| drag | wide | 1 | `d/2` | −0.119 | +4.467 | +4.586 | −1.928 |
+
+`across` is the component along the other direction, `v` or the
+acceleration, the same for both readings, since `dF` has none there.
+
+- **The remainder does not keep the near field of `δä`.** At `t = 0`
+  both runs hold the same total field, and `Fsig` is −0.002 along `ä`
+  and −0.0005 along `ȧ`: the grid reads `dF`, the other particle's
+  `Φ⁽³⁾[δä]`, to 0.5 % at `d/2`. Within a light crossing of the window,
+  `Fsig` overshoots, along `ä` to −0.65 at `t ≈ 1.5`, and then settles
+  and stays: by `t ≈ 2.5` with the standard window, by `t ≈ 5` with the
+  wide one. Had the remainder kept `Φ⁽³⁾[δä]`, `Fsig` would have stayed
+  near zero.
+- **Nor does the field become the near field of the source's `ä`.**
+  That would make `Fsig ≈ −dF`, and the sign is the other. Most of the
+  error comes from where the window cuts `σ` off. The wide window
+  doubles both `Fsig` and the time it takes to settle, as that cut's
+  field would.
+- **Neither reading is right, and the source's `ä` is the nearer.**
+  The error is `0.84 δä/ä` of the radiation reaction along `ä` and
+  `0.78` along `ȧ` when the forces read the actual `ä`, and `0.52` and
+  `0.62` when they read the source's. With the wide window it is 1.43
+  and 1.27 along `ȧ`. The two readings differ by `dF`, which is half as
+  large along `ȧ` as along `ä`. In the drag pattern the standard
+  window's error is `0.110 δä/ä` reading the actual `ä` and `0.009`
+  reading the source's; with the wide window the two are alike, 4.47
+  and 4.59, and the actual `ä` is the nearer by `dF`.
+- **It is `σ`'s error, not the grid's.** `d/2` and `d/4` agree to
+  0.5 %, and the error is linear in `ε` to three digits, in the drag
+  pattern too, where `a⃜` is off by 13.5 times itself.
+- **The predictor's `a⃛` and `a⃜` cancel its `ä` in the standard window
+  and swamp it in the wide one.** Along `ȧ` with consistent rates the
+  error is a drag (−0.78 and −1.43 along `v`). With the predictor's
+  rates, `σ`'s part through `∂Ψ/∂ä` takes it to −0.110 in the standard
+  window and turns it to a push of +4.47 in the wide one. A model of
+  `σ`'s three parts, through `∂Ψ/∂a`, `∂Ψ/∂ȧ` and `∂Ψ/∂ä`, without a
+  grid (the scalar particles' paper's) gives `Fsig` +0.007 and across
+  −0.02 in the standard window, and +4.0 and −1.7 in the wide one: it
+  leaves out most terms of order `v²` and is 10 to 15 % short there.
+- **What the predictor's bias costs.** The solved `ä` departs from the
+  predictor's by `−0.035q²` of `|ä|` toward `ȧ`, against about
+  `0.005q²` along `ä` ("The predictor with the potential" below), and
+  its `a⃛` and `a⃜` by `−0.14q²` and `−0.45q²`: the drag pattern at
+  `ε = 0.035q²`. At `q² = 0.2` it moves the force along `v` by
+  `−8·10⁻⁴` of the radiation reaction in the standard window when the
+  forces read the solved `ä`, and by `6·10⁻⁵` when they read the
+  predictor's; in the wide window by +3.1 % and +3.2 %, a push. Through
+  its `ä` alone, the rows along `ȧ` would have made it a drag of 0.54 %
+  and 0.43 % in the standard window and about 1.0 % and 0.9 % in the
+  wide one; the earlier estimate, 0.6 % and 0.36 %, took the
+  coefficients along `ä` and assumed they turn with `δä`, which holds
+  for `Dgrid` to 7 %, but not for `Fsig` or `dF`.
+- **It accounts for the predictor's drag runs.** `F_t`/dip is in units
+  of the dipole's force `P/2v`, twice the radiation reaction of one
+  particle, so an error `Xε` moves it by `Xε/2`. The drag takes `β` up
+  by `6.8·10⁻³` at `q² = 0.2` and `1.7·10⁻³` at 0.05 ("The predictor's
+  drag" below), and `Dgrid` makes the wide window's `F_t`/dip rise by
+  0.015 and 0.0038. It rose by 0.019 and 0.0043. In the standard window
+  it predicts −0.0004 at 0.2, and it moved by +0.0002, in the noise.
+  So with the solve in the loop the shift is 1.1 to 1.3 times this
+  test's, which leaves out how the orbit answers it. An earlier reading
+  of these runs found them to disagree: it took the coefficients of `ä`
+  alone and compared them with `F_t`/dip without the factor 2.
+
 **Two cures side by side.** `jobs/cures.jl` (Symmetry, 2026-11-24, study
 `twoldg-76d6e08`, jobs 610103 to 610110) runs the same binary two more
 ways, at `q² = 0.2` and 0.01, at `d/2` and `d/4`:
@@ -8428,6 +8648,64 @@ The standard window's rate falls with the charge as `−0.023q²`, the
 wide window's now as `−0.15q²`. Logs from 607e557 on hold the energy
 with `V`; the scripts that read earlier ones add it from `z` and `v`.
 
+**The order `v⁴`.** `V` is the time-symmetric interaction
+`∬ dτ₁dτ₂ δ((t₁ − t₂)² − r²)` expanded about `t₁ = t₂` to order `v²`.
+Its order `v⁴` holds the accelerations, so its energy, a second-order
+Lagrangian's, holds `ȧ` too (`interaction_energy4`); on a circle the
+interaction's energy is `−(Q₁Q₂/4πd)(1 + 3v²/2 − 33v⁴/8)`. Without the
+last term a slowly shrinking circular orbit of charges `±q` seems to
+lose energy too slowly by `(99/8)(q²/4π)v²/(Md)` of the rate, 0.04q² at
+`d = 1`, `v = 0.2`. The paper's session found it (2026-12-01): it is
+most of the inspiral's growing deficit against the circular power, and
+the predictor's drag takes off the rest ([The movie](#the-movie-1) under
+"Measured results"). `orbit_diagnostics`
+adds it given the accelerations and their rates, and `bin/binary.jl` and
+`bin/inspiral_movie.jl` pass the solved ones: logs with an `energy4` row
+hold it in `energy`, and `energy4` alone. The loss rates above and in
+"The predictor's drag" are fits without it.
+
+Refitted with it, from the logs' `z`, `v`, `a` and `ȧ` (studies
+`twoldg-6cbfa89`, `fd16d96`, `607e557`, `c9b9501`, `51a42e7`, `76d6e08`
+and `1d156bd`, fetched 2026-12-01; recomputed to order `v²` the fits
+give the tables above to the digit), from `t = 8` to 20, at `d/4` unless
+marked, against `κ_circ` at the fit's mean speed, 0.2002 to 0.2049 ([The
+movie](#the-movie-1) under "Measured results"). The fit needs the Schott
+term too, `E_S = −(q²/12π)(v₁ − v₂)⋅(a₁ − a₂)`: the radiation reaction
+does the work `−P − dE_S/dt`, so `E + E_S` is what falls at the rate
+`P`. `E_S` averages out over an orbit, but these fits span three quarters
+of one, where it moves `κ` by up to 0.0034. With both, after the paper's
+session (2026-12-01), which found the Schott term missing here:
+
+| run | `q²` | `κ`, `v²` | with `v⁴` | with `v⁴` and `E_S` | `κ/κ_circ` |
+|---|---|---|---|---|---|
+| standard, solved `ä` | 0.01 | 0.9637 | 0.9640 | 0.9638 | 0.9999 |
+| standard | 0.05 | 0.9627 | 0.9643 | 0.9634 | 0.9997 |
+| standard, `d/2` | 0.05 | 0.9625 | 0.9643 | 0.9634 | 0.9997 |
+| standard | 0.2 | 0.9591 | 0.9662 | 0.9628 | 1.0000 |
+| standard, `d/2` | 0.2 | 0.9585 | 0.9651 | 0.9614 | 0.9986 |
+| standard, drag | 0.2 | 0.9591 | 0.9662 | 0.9628 | 1.0000 |
+| wide, `d/2` | 0.05 | 0.9578 | 0.9594 | 0.9585 | 0.9946 |
+| wide, `d/2` | 0.2 | 0.9346 | 0.9414 | 0.9381 | 0.9744 |
+| wide, `d/2`, drag | 0.05 | 0.9622 | 0.9639 | 0.9629 | 0.9992 |
+| wide, `d/2`, drag | 0.2 | 0.9544 | 0.9614 | 0.9580 | 0.9950 |
+| standard, before the potential | 0.05 | 0.9620 | 0.9660 | 0.9650 | 1.0012 |
+| standard, before | 0.2 | 0.9553 | 0.9711 | 0.9679 | 1.0044 |
+| order 2, before | 0.2 | 0.9531 | 0.9690 | 0.9658 | 1.0022 |
+| wide, before | 0.2 | 0.9762 | 0.9921 | 0.9888 | 1.0261 |
+
+- **The standard window loses the circular power,** to `3·10⁻⁴` at `d/4`
+  at all three charges, and its fall with the charge, `−0.023q²`, is
+  gone. Starting the fit anywhere from `t = 6` to 10 moves `κ/κ_circ` by
+  at most `6·10⁻⁴` at `d/4`, and by up to `1.7·10⁻³` at `d/2`. Without
+  `E_S` the fits over less than an orbit rose with the charge by
+  `0.018q²`, which had been read here as the eccentricity.
+- **The predictor's inertia `Mγ` was off by about 0.4 %** at 0.2, and
+  the potential's correction moves the standard window's `κ` by −0.0051
+  where the fits to order `v²` gave +0.0038.
+- **The wide window stays below,** 2.6 % at 0.2 without the predictor's
+  drag and 0.5 % with it, 0.08 % at 0.05 with it; the term and `E_S` are
+  the same in both windows.
+
 **The predictor's drag.** The predictor leaves out the radiation
 reaction, so its `ä`, `a⃛` and `a⃜`, which the source takes, depart from
 the solved motion's across themselves by `−0.035q²`, `−0.14q²` and
@@ -8456,8 +8734,11 @@ logs hold the energy with its velocity terms. Without → with the drag:
   the standard window's, from 0.5 % and 2.6 %; its `d(20)` comes to
   `2.6·10⁻⁴` of the standard window's, from `1.4·10⁻³`. So the wide
   window's lean on the predictor was its `a⃛` and `a⃜` (and `ä`) without
-  the radiation reaction. The 0.5 % left at 0.2, about `−0.025q²`, is
-  not explained **(open)**.
+  the radiation reaction. With the motion prescribed, the same error
+  pushes the wide window's force along `v` by `+4.47ε` and leaves the
+  standard window's nearly alone (the breathing instability's "Which
+  `ä` the forces should read"). The 0.5 % left at 0.2, about
+  `−0.025q²`, is not explained **(open)**.
 - **The standard window does not notice it:** its loss rate is the same
   to `10⁻⁴`, `F_t`/dip to `2·10⁻⁴` and `d(20)` to `7·10⁻⁶`; likely
   because its window is closer to the particles, where the higher
@@ -8712,5 +8993,19 @@ TreeHydro's ([On a device](#on-a-device)).
   the unknowns, the source's from `sourced`), so the particle feels a
   field other than `Φ_r + WΨ̂` of the source's jets, by
   `∂F₁/∂ä₂ · (ä − ä_source)`, about `0.3 δä/ä` of the radiation
-  reaction at `d = 1`. The loop model leaves that term out; whether it
-  matters in a run is not measured **(open)**.
+  reaction at `d = 1`. On a prescribed circle with a misstated `ä`, the
+  source's `ä` is the nearer reading (the breathing instability's
+  "Which `ä` the forces should read"). The remainder does not keep the
+  near field of `ä − ä_source`, and `σ` leaves the force off along
+  `δä` by `0.52 δä/ä` of the radiation reaction when it reads the
+  source's `ä`, and by `0.84 δä/ä` when it reads the solved one; along
+  `ȧ` by 0.62 and 0.78. In the predictor's own pattern, its `a⃛` and
+  `a⃜` off by 4 and 13.5 times as much of themselves as its `ä`, their
+  part of `σ` cancels `ä`'s in the standard window, to `0.110 δä/ä`
+  reading the solved `ä` and `0.009` reading the source's, and swamps
+  it in the wide one, to a push of 4.47 and 4.59. At `q² = 0.2` that is
+  `8·10⁻⁴` and `6·10⁻⁵` of the radiation reaction in the standard
+  window, and the predictor's drag runs move by 1.1 to 1.3 times what
+  it predicts. So with the standard window either reading costs less
+  than `10⁻³`; what the loop model makes of the term is not known
+  **(open)**.
