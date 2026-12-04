@@ -6,7 +6,7 @@
 # over which `bin/orbits.jl` averages, to `t = 96.5`. In
 # M8d's ball: three levels at `w0 = 4`, `Lc = 16`, shells of radial width
 # 1 to `R1 = 100`, whose under-resolved return reaches the particles at
-# about 98 ("The ball" in `INSPIRAL-PLAN.md`). The flux every `1/16`
+# about 98 (M7's "The ball" in `HISTORY.md`). The flux every `1/16`
 # through spheres of radius 4, 6, 8 and 12 about the centre. The series
 # is `d/4` here, `d/6` (`orbits_h6.jl`) and `d/8` (`orbits_mpi.jl`);
 # `orbits_past.jl` runs the past's inspiralling circle itself at `d/4`,

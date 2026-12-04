@@ -3,7 +3,7 @@
 # cores, pinned, as `jobs/binary_mpi.jl` ran M6b's `d/8`. A step takes
 # about 7.5 seconds and the run about 50 hours, so three jobs, each
 # writing a checkpoint every two hours and before the time limit, the next
-# resuming it ("The ball" in `INSPIRAL-PLAN.md`):
+# resuming it (M7's "The ball" in `HISTORY.md`):
 #
 #     simlaunch submit <study> jobs/orbits_mpi.jl --site symmetry
 #     simlaunch resubmit <study> jobs/orbits_mpi.jl --site symmetry   # each next

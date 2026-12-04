@@ -219,9 +219,14 @@ centre of mass and eccentricity, and the energy flux through spheres,
 which on a charge's circle converges to the retarded field's. A short
 run of the binary falls inward at the leading-order rate to `O(v²)`, the
 same at three resolutions and at half the time step, the finest over
-MPI on four nodes and resumed from a checkpoint; the warm-up and the
-long orbits come next ([INSPIRAL-PLAN.md](INSPIRAL-PLAN.md)'s M7). A
-coarse binary for a few steps:
+MPI on four nodes and resumed from a checkpoint. Started from a past
+that already inspirals, the binary runs five orbits with an
+eccentricity of `10⁻⁵`: its separation shrinks at the rate of the
+circular orbits to all orders in `v` to `2·10⁻⁴`, the flux through
+spheres balances its loss of orbital energy to a few `10⁻⁴`, and its
+phase converges between three resolutions
+([INSPIRAL-PLAN.md](INSPIRAL-PLAN.md)'s M7). A coarse binary for a few
+steps:
 
 ```bash
 julia --project=. -t 4,0 bin/binary.jl --hdiv=2 --levels=1 --w0=4 --R1=8 --rx1=10 --rx2=12 --tend=0.25
