@@ -34,7 +34,12 @@ end
 # thread: the comparison is then across thread counts too. MPICH's
 # launcher starts the ranks as local processes (`HYDRA_LAUNCHER=fork`):
 # inside a Slurm job it would otherwise try Slurm's, and hang.
-function launch_mpi_workload(; timeout=1800)
+#
+# The deadline is an hour: since the binary's case joined the workload it
+# takes 944–1694 s on GitHub's Linux runners and more than the 1800 s it
+# had on the macOS runner, which killed it there (CI on `main`,
+# 2026-11-29 to 2026-12-03).
+function launch_mpi_workload(; timeout=3600)
     out = mktempdir()
     mpi = MPI.mpiexec()
     project = Base.active_project()
