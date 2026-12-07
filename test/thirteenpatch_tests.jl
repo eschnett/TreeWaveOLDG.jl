@@ -8,10 +8,9 @@
 # six shells. The promises are the seven-patch ball's: the energy is
 # invariant across every glue, it changes through a radiative sphere by
 # the boundary term alone, and a plane wave converges at order `P`. Uses
-# `ZeroData`, `ownedvars`, `energy_rate` and `radiative_rate` from
-# `sevenpatch_tests.jl`, `scrambled`, `node_weights` and `state_of` from
-# `refined_tests.jl`, and `metric_inner` and `statevar` from
-# `annulus_tests.jl`.
+# `ZeroData`, `ownedvars`, `energy_rate`, `radiative_rate`, `scrambled`,
+# `node_weights`, `state_of`, `metric_inner` and `statevar` from
+# `helpers/fields.jl`.
 
 using LinearAlgebra: det, cross, dot, norm
 

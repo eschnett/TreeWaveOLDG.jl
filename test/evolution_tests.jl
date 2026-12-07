@@ -2,7 +2,7 @@
 # indexed by each point's place in its element, read across element faces
 # inside a block and across block faces through one ghost plane; every one
 # of those index computations can be off by one in a way that still runs.
-# The reference is the dense global operator of `reference.jl`.
+# The reference is the dense global operator of `helpers/reference.jl`.
 
 using LinearAlgebra: I, norm, dot
 using IMEXRungeKutta: IMEXProblem, RK4, init, solve!, step!
@@ -72,12 +72,6 @@ end
     wave_rhs!(du2, u, p, 0.0)
     @test u == u0
     @test du1 == du2
-end
-
-# The largest change truncation would make to the `v` of state `u`.
-function untruncated(u, p)
-    w = truncate_state!(copy(u), p)
-    return norm(w .- u, Inf)
 end
 
 @testset "Truncation is the tensor-product projector, applied in place" begin

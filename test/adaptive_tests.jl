@@ -5,7 +5,7 @@
 # top mode in still runs, and a problem that keeps a stale schedule still
 # steps, so each piece is checked on its own before the run is.
 #
-# `scrambled` and `node_weights` are `refined_tests.jl`'s.
+# `scrambled` and `node_weights` are `helpers/fields.jl`'s.
 
 const TWA = TreeWaveOLDG
 

@@ -7,21 +7,11 @@
 # truncation orthogonal in the `√g`-weighted inner product; and a smooth
 # mode converges at order `P`. A glue that hands over the wrong face, a
 # flux that is not `A_d D_d u`, or a truncation in the flat weights each
-# break one of them. Uses `scrambled`, `owned`, `node_weights` and
-# `state_of` from `refined_tests.jl`.
+# break one of them. Uses `scrambled`, `owned`, `node_weights`, `state_of`,
+# `metric_inner` and `statevar` from `helpers/fields.jl`.
 
+using IMEXRungeKutta: solve!
 using StaticArrays: SVector
-
-# `Σ w √g a b` over the owned nodes of `p`'s state set.
-function metric_inner(p::WaveProblem{T,D}, a, b) where {T,D}
-    w = node_weights(p.fs, p.element)
-    J = selectdim(p.metric.coef, D + 1, 1)
-    return sum(w .* J .* a .* b)
-end
-
-# Variable `var` of the state vector `u`, `(N…, block)`.
-statevar(p::WaveProblem{T,D}, u, var) where {T,D} =
-    copy(selectdim(statearray(u, p.fs), D + 1, var))
 
 @testset "On the ring without a metric the right-hand side is the brick's, bit for bit" begin
     # Without a geometry the ring of four patches is, in logical

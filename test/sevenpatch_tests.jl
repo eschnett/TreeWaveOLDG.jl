@@ -7,9 +7,9 @@
 # `½ Σ w √g (v² + |∇u|²)` is invariant across every glue, with the
 # truncation orthogonal in the `√g`-weighted inner product per element;
 # and a plane wave, with itself as the Dirichlet data on the outer sphere,
-# converges at order `P`. Uses `scrambled`, `node_weights` and `state_of`
-# from `refined_tests.jl`, and `metric_inner` and `statevar` from
-# `annulus_tests.jl`.
+# converges at order `P`. Uses `scrambled`, `node_weights`, `state_of`,
+# `metric_inner`, `statevar`, `ZeroData`, `ownedvars`, `energy_rate` and
+# `radiative_rate` from `helpers/fields.jl`.
 
 using LinearAlgebra: det
 
@@ -24,15 +24,6 @@ TreeWaveOLDG.physical_coordinates(::IdentityFrame, x, p) = Tuple(x)
 TreeWaveOLDG.check_geometry(::IdentityFrame, forest) = nothing
 TreeWaveOLDG.geometry_boundary(::IdentityFrame) = false
 TreeWaveOLDG.affine_patch(::IdentityFrame, p) = true
-
-# Dirichlet data that are zero everywhere.
-struct ZeroData end
-(::ZeroData)(x, t) = (0.0, 0.0, 0.0, 0.0)
-
-# The owned part of every variable of a field set's working array,
-# `(N…, var, block)`.
-ownedvars(fs::FieldSet{T,D}) where {T,D} =
-    fs.work[ntuple(d -> (1:(fs.forest.N)) .+ fs.G[d], D)..., :, :]
 
 @testset "With the identity map the Cartesian path is the flat path, bit for bit" begin
     # On a periodic brick with `√g = 1` and `S = I` the gradient pass writes
@@ -272,43 +263,6 @@ end
           for s in (1, 2)]
     rate = convergence_rate([r.h for r in rs], [r.l2 for r in rs])
     @test 3 - 0.3 < rate < 3 + 0.4
-end
-
-# The rate `Σ w √g v v̇ + Σ w √g ∇u ⋅ ∇v` of the energy of state `u`, and
-# the same sum of absolute values, its scale.
-function energy_rate(p::WaveProblem, u)
-    du = similar(u)
-    wave_rhs!(du, u, p, 0.0)
-    Vu = ownedvars(p.cartgrad)
-    v, vdot = statevar(p, u, 2), statevar(p, du, 2)
-    TreeWaveOLDG.fill_gradient!(p, state_of(p, v), 0.0)
-    Vv = ownedvars(p.cartgrad)
-    dot3(A, B) = sum(selectdim(A, 4, i) .* selectdim(B, 4, i) for i in 1:3)
-    J = selectdim(p.metric.coef, 4, 1)
-    w = node_weights(p.fs, p.element)
-    rate = metric_inner(p, v, vdot) + sum(w .* J .* dot3(Vu, Vv))
-    scale = metric_inner(p, abs.(v), abs.(vdot)) + sum(w .* J .* abs.(dot3(Vu, Vv)))
-    return rate, scale
-end
-
-# `-Σ w |S[d]| (κ v² + u v/R)` over the outer faces' nodes, `w` the face's
-# quadrature weight, written out independently of the problem's own loop.
-function radiative_rate(p::WaveProblem, u, κ)
-    forest, el = p.fs.forest, p.element
-    N, P1 = forest.N, length(el.weights)
-    ua = statearray(u, p.fs)
-    rate = 0.0
-    for (b, d, σ) in p.boundary.faces
-        h = spacing(Float64, forest, blockkey(p.fs, Int(b)))
-        for I in CartesianIndices((N, N, N))
-            I[d] == (σ > 0 ? N : 1) || continue
-            w = prod(q -> q == d ? 1.0 : h * P1 / 2 * el.weights[(I[q] - 1) % P1 + 1], 1:3)
-            S = [p.metric.coef[I, 1 + 3(d - 1) + i, b] for i in 1:3]
-            v = ua[I, 2, b]
-            rate -= w * sqrt(sum(abs2, S)) * (κ * v^2 + p.boundary.invR * ua[I, 1, b] * v)
-        end
-    end
-    return rate
 end
 
 @testset "Through a radiative boundary the energy changes by its boundary term alone" begin

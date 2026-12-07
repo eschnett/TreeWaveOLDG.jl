@@ -2,6 +2,10 @@
 # dense matrices over a whole periodic line, built from the element's
 # tables by a loop that shares nothing with the kernels but the tables,
 # and the package's state rearranged into global arrays to apply them to.
+# A helper, not a test: every test process includes it before any test
+# file (`TEST_HELPERS` in `runtests.jl`).
+
+using LinearAlgebra: I
 
 # The wide derivative `Dm`, the truncation projector `Πm` and the
 # quadrature weights `w` on a periodic line of `K` elements over cells of

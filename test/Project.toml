@@ -6,9 +6,14 @@ MPI = "da04e1cc-30fd-572f-bb4f-1f8673147195"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TreeAMR = "91bc416d-811c-44c1-9bc4-b9c8bbdbbd08"
+TreeWaveOLDG = "fb68d020-27b7-494f-8744-122eb4321da9"
 
+# IMEXRungeKutta is not registered. `TreeWaveOLDG` is located here so that
+# `julia --project=test test/runtests.jl <file>` runs a test file on its
+# own, as every process of the suite does.
 [sources]
 IMEXRungeKutta = {rev = "main", url = "https://github.com/eschnett/IMEXRungeKutta.jl"}
+TreeWaveOLDG = {path = ".."}
 
 [compat]
 MPI = "0.20"
