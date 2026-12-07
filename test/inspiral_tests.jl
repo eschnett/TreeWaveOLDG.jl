@@ -118,7 +118,10 @@ end
     # "Uniform motion" in `CODE.md`); the coarse box is not yet in the
     # asymptotic range, where they are `P`.
     T = 0.25
-    for v in (0.0, 0.2)
+    # About three and a half minutes each, bounds-checked: the moving
+    # particle in the gate, the particle at rest, a special case of it, in
+    # the full tier.
+    @tier_each (v == 0 ? :full : :gate) @testset "v = $v" for v in (0.0, 0.2)
         results = map((4, 8)) do roots
             p = inspiral_box(roots; v=v)
             u0 = inspiral_initial_state(p)

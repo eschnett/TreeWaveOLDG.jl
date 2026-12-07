@@ -19,7 +19,7 @@ using StaticArrays: SVector
     # periodic there and walled along the radius. A glue that fills a ghost
     # from the wrong patch, the wrong face or the wrong plane, in `u`'s set
     # or in a gradient set with its parity, makes the two differ.
-    for P in (2, 3), truncate in (false, true)
+    @tier_each p_tier(P) @testset "P = $P, truncate = $truncate" for P in (2, 3), truncate in (false, true)
         el = Element(Float64, P)
         ring, _ = annulus_forest(Float64, P, 2; roots=(2, 2))
         brick = Forest{Float64}((8, 2); N=2(P + 1), periodic=(true, false),
@@ -89,7 +89,7 @@ end
     # self-adjoint in the flat weights only, so the problem builds one per
     # line from the radial factor of `√g`; a table built from the wrong
     # line, or in the flat weights, fails the adjointness.
-    for P in (2, 3, 4)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3, 4)
         el = Element(Float64, P)
         forest, geo = annulus_forest(Float64, P, 2; roots=(2, 2), r0=0.25, r1=2.0)
         p = WaveProblem(forest, el; geometry=geo)
@@ -128,7 +128,7 @@ end
     # flux that is not `A_d D_d u`, or a divergence not divided by `√g`
     # leaves a rate of the size of its terms. Truncating `v` changes
     # nothing, since `Π_J` is self-adjoint in `√g`.
-    for P in (2, 3), truncate in (false, true)
+    @tier_each p_tier(P) @testset "P = $P, truncate = $truncate" for P in (2, 3), truncate in (false, true)
         el = Element(Float64, P)
         forest, geo = annulus_forest(Float64, P, 2; roots=(2, 1), r0=0.5, r1=1.5)
         p = WaveProblem(forest, el; geometry=geo, truncate=truncate)
@@ -179,7 +179,7 @@ end
     # a metric or a wall that is wrong to `O(1)` breaks the rate; the
     # bounds are the measured rates (CODE.md, "The annulus" under
     # "Measured results") with room either side.
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         rs = [annulus_errors(; P=P, E=2, roots=(2s, s)) for s in (1, 2, 4)]
         rate = convergence_rate([r.h for r in rs], [r.l2 for r in rs])
         @test P - 0.3 < rate < P + 0.4

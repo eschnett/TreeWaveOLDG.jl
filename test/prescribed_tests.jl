@@ -54,7 +54,8 @@ ddt(f, t) = TWP.ForwardDiff.derivative(f, t)
     @test norm(tr.a) / (1 - dot(tr.v, tr.v))^1.5 ≈ g
 end
 
-@testset "Along the exact circle, the source is the residual of the windowed particle field" begin
+# A `BigFloat` reference and runs of a minute or more bounds-checked: the gate's.
+@tier :gate @testset "Along the exact circle, the source is the residual of the windowed particle field" begin
     # Guards `a⃜` in `Trajectory` and `trajectory_at`: the order-3 term
     # reads `ä` through the rest-frame `C`, so the source's second time
     # derivative needs the path's sixth derivative. Without it the source
@@ -328,7 +329,7 @@ function hyperbolic_box(roots; g=0.2, order=3)
     return InspiralProblem(wave, (m,), w, motion; order), Window(c, 1.5, 1.9; continuity=4)
 end
 
-@testset "In hyperbolic motion the total field is the retarded one, and the force falls" begin
+@tier :gate @testset "In hyperbolic motion the total field is the retarded one, and the force falls" begin
     # Guards the split for an accelerated particle, with everything an
     # accelerated particle adds to M3's uniform motion: the near field, its
     # time derivatives and the source's bracket. Started from the retarded
@@ -372,7 +373,7 @@ end
         p; retarded=Window(c, 7.0, 7.5; continuity=4))
 end
 
-@testset "On a circle the remainder's force is radiation reaction" begin
+@tier :gate @testset "On a circle the remainder's force is radiation reaction" begin
     # Guards the sign and the size of the force on an accelerated
     # particle, which no uniform motion can: on a circle the remainder
     # holds the radiation-reaction field `-(Q/12π)ȧ·(x - z)`, whose force
@@ -517,7 +518,7 @@ end
     @test_throws ArgumentError binary_circular_motion(centre, 0.5, 0.2; past=-1)
 end
 
-@testset "The plane's total field of two charges is their retarded field at t = 0" begin
+@tier :gate @testset "The plane's total field of two charges is their retarded field at t = 0" begin
     # Guards `plane_values` on an inspiral: the remainder read from the
     # state plus `WΣΨ̂` and `WΣ𝒟Ψ̂` added on the host has to be the field
     # the data were filled from, the two charges' retarded field, away

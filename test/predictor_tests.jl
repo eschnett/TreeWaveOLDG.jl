@@ -90,7 +90,8 @@ end
     @test norm(a - F / ((1 + QΦ) * γ)) <= 1e-15 * norm(a)
 end
 
-@testset "The two-body predictor's jets are its integrated orbit's" begin
+# Two RK4 orbits of 2000 steps in `BigFloat`, about 40 s: the gate's.
+@tier :gate @testset "The two-body predictor's jets are its integrated orbit's" begin
     # Guards the other particle's field in the predictor and its rate:
     # two opposite charges repel through their boosted static fields,
     # and attract through Newton's force when there is one, and the Taylor

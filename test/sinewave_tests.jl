@@ -18,7 +18,7 @@ end
     # at degree P - 1 that is what comes out, cleanly, for `u` and `v`
     # alike. A face term with the wrong weight, or a truncation that left
     # the top mode in, would show here as a rate off by one.
-    for D in (1, 2), P in 2:4
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for D in (1, 2), P in 2:4
         r = sine_rates(D, P)
         @test P - 0.25 < r.l2 < P + 0.2
         @test P - 0.8 < r.linf < P + 0.4
@@ -46,7 +46,8 @@ end
     @test 0.8 < r.l2 < 1.1
 end
 
-@testset "Float32 runs and agrees with Float64 at coarse resolution" begin
+# The second float type is the gate's.
+@tier :gate @testset "Float32 runs and agrees with Float64 at coarse resolution" begin
     # Guards the precision plumbing: the element is rounded from
     # BigFloat, the step count and time are `T`, and the kernels promote
     # nothing. At a coarse mesh the discretization error dominates

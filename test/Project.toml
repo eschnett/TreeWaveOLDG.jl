@@ -15,5 +15,9 @@ TreeWaveOLDG = "fb68d020-27b7-494f-8744-122eb4321da9"
 IMEXRungeKutta = {rev = "main", url = "https://github.com/eschnett/IMEXRungeKutta.jl"}
 TreeWaveOLDG = {path = ".."}
 
+# TreeAMR from 0.3.4: the tests include its shared test code,
+# `test/shared/TreeTests.jl`, which every release from 0.3.4 on ships; the
+# package itself needs only the root `Project.toml`'s bound.
 [compat]
 MPI = "0.20"
+TreeAMR = "0.3.4"

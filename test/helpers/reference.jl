@@ -3,7 +3,7 @@
 # tables by a loop that shares nothing with the kernels but the tables,
 # and the package's state rearranged into global arrays to apply them to.
 # A helper, not a test: every test process includes it before any test
-# file (`TEST_HELPERS` in `runtests.jl`).
+# file (`TEST_HELPERS` in `test_groups.jl`).
 
 using LinearAlgebra: I
 

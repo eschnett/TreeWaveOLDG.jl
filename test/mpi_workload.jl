@@ -148,54 +148,98 @@ function mpi_binary(lines, wave)
     return nothing
 end
 
-function mpi_cases(comm)
+# The cases of each mode. The quick mode runs the field's cheapest cases,
+# which reach an empty rank, the exchange across a refined reflecting box
+# and the regrid's repartition, and compile no particle and no geometry;
+# the gate mode adds the balls and the particles, and the full mode the
+# binary, whose jets' solve and retarded data take about four fifths of the
+# whole workload's time (`mpi_tests.jl`).
+const MPI_CASES = (quick=("line", "refined", "adaptive"),
+                   gate=("line", "refined", "ball7", "ball13", "adaptive", "nested",
+                         "ballparticle"),
+                   full=("line", "refined", "ball7", "ball13", "adaptive", "nested",
+                         "ballparticle", "binary"))
+
+# Case `tag` of `mode`, if the mode has it, followed by a line of its wall
+# time, which depends on the rank count and is not compared.
+function mpi_case(f, lines, mode, tag)
+    tag in MPI_CASES[mode] || return nothing
+    start = time()
+    f()
+    push!(lines, string("# seconds ", tag, "=", round(time() - start; digits=1)))
+    return nothing
+end
+
+function mpi_cases(comm, mode)
     lines = String[]
 
-    # Two leaves: at three ranks one rank holds no block.
-    forest = wave_forest(Float64, Val(1), 3, 2; roots=2, comm=comm)
-    p = WaveProblem(forest, Element(Float64, 3))
-    mpi_field(lines, "line", p, initial_state(p, wave_exact(1, 1.0, 1, 0.0)), 4)
+    # One leaf at two ranks and two at three: one rank holds no block.
+    mpi_case(lines, mode, "line") do
+        forest = wave_forest(Float64, Val(1), 3, 2; roots=mode === :quick ? 1 : 2,
+                             comm=comm)
+        p = WaveProblem(forest, Element(Float64, 3))
+        return mpi_field(lines, "line", p, initial_state(p, wave_exact(1, 1.0, 1, 0.0)),
+                         4)
+    end
 
-    forest = wave_forest(Float64, Val(2), 3, 2; roots=4, reflecting=true, refined=true,
-                         comm=comm)
-    p = WaveProblem(forest, Element(Float64, 3))
-    mpi_field(lines, "refined", p, initial_state(p, reflect_exact(2, 1.0, 1, 0.0)), 3)
+    mpi_case(lines, mode, "refined") do
+        forest = wave_forest(Float64, Val(2), 3, 2; roots=4, reflecting=true,
+                             refined=true, comm=comm)
+        p = WaveProblem(forest, Element(Float64, 3))
+        return mpi_field(lines, "refined", p,
+                         initial_state(p, reflect_exact(2, 1.0, 1, 0.0)), 3)
+    end
 
-    forest, geo = sevenpatch_forest(Float64, 3, 2; roots=(2, 1), Lc=1, R1=3, comm=comm)
-    p = WaveProblem(forest, Element(Float64, 3); geometry=geo,
-                    boundary=RadiativeBoundary())
-    pulse = WithPatch(TW.PulseState(geo, OutgoingPulse(0.5), 0.0))
-    mpi_field(lines, "ball7", p, initial_state(p, pulse), 3)
+    mpi_case(lines, mode, "ball7") do
+        forest, geo = sevenpatch_forest(Float64, 3, 2; roots=(2, 1), Lc=1, R1=3,
+                                        comm=comm)
+        p = WaveProblem(forest, Element(Float64, 3); geometry=geo,
+                        boundary=RadiativeBoundary())
+        pulse = WithPatch(TW.PulseState(geo, OutgoingPulse(0.5), 0.0))
+        return mpi_field(lines, "ball7", p, initial_state(p, pulse), 3)
+    end
 
-    forest, geo = thirteenpatch_forest(Float64, 3, 2; roots=(2, 1, 1), Lc=1, Rm=2, R1=3,
-                                       comm=comm)
-    wave = PlaneWave((1.1, -0.7, 0.5), 0.3)
-    p = WaveProblem(forest, Element(Float64, 3); geometry=geo,
-                    boundary=wave)
-    mpi_field(lines, "ball13", p, initial_state(p, sevenpatch_exact(geo, wave, 0.0)), 2)
+    mpi_case(lines, mode, "ball13") do
+        forest, geo = thirteenpatch_forest(Float64, 3, 2; roots=(2, 1, 1), Lc=1, Rm=2,
+                                           R1=3, comm=comm)
+        wave = PlaneWave((1.1, -0.7, 0.5), 0.3)
+        p = WaveProblem(forest, Element(Float64, 3); geometry=geo, boundary=wave)
+        return mpi_field(lines, "ball13", p,
+                         initial_state(p, sevenpatch_exact(geo, wave, 0.0)), 2)
+    end
 
-    r = adaptive_blast(; P=3, E=2, roots=4, maxlevel_cap=2, refine_tol=1e-2,
-                       coarsen_tol=1e-5, chunk=0.05, t_end=0.1, comm=comm)
-    push!(lines, string("adaptive leaves=", mpi_leaves(r.forest), " n=",
-                        nleaves(r.forest), " nsteps=", r.nsteps, " regrids=",
-                        r.nregrids, " passes=", r.passes, " err=", repr(r.err)))
-    push!(lines, string("~adaptive l2=", repr(r.l2), " energy=", repr(r.energy)))
+    mpi_case(lines, mode, "adaptive") do
+        r = adaptive_blast(; P=3, E=2, roots=4, maxlevel_cap=2, refine_tol=1e-2,
+                           coarsen_tol=1e-5, chunk=0.05, t_end=0.1, comm=comm)
+        push!(lines, string("adaptive leaves=", mpi_leaves(r.forest), " n=",
+                            nleaves(r.forest), " nsteps=", r.nsteps, " regrids=",
+                            r.nregrids, " passes=", r.passes, " err=", repr(r.err)))
+        return push!(lines, string("~adaptive l2=", repr(r.l2), " energy=",
+                                   repr(r.energy)))
+    end
 
     # Three nested cubes about the centre of a box of side 16, the finest
     # of half-width 2 at `hₑ = 1/2`.
-    forest = wave_forest(Float64, Val(3), 3, 2; roots=4, L=16.0,
-                         refined=nested_cubes(Val(3), 2.0, 3), comm=comm)
-    p = mpi_particle(WaveProblem(forest, Element(Float64, 3)), SVector(8.0, 8.0, 8.0))
-    mpi_inspiral(lines, "nested", p, 2)
+    mpi_case(lines, mode, "nested") do
+        forest = wave_forest(Float64, Val(3), 3, 2; roots=4, L=16.0,
+                             refined=nested_cubes(Val(3), 2.0, 3), comm=comm)
+        p = mpi_particle(WaveProblem(forest, Element(Float64, 3)),
+                         SVector(8.0, 8.0, 8.0))
+        return mpi_inspiral(lines, "nested", p, 2)
+    end
 
     # The same cubes in the seven-patch ball's cube, with shells to a
-    # radiative sphere.
+    # radiative sphere; the binary's particles in the same ball.
+    any(in(MPI_CASES[mode]), ("ballparticle", "binary")) || return lines
     forest, geo = sevenpatch_forest(Float64, 3, 2; roots=(4, 1), Lc=4.0, R1=12.0,
                                     refined=nested_cubes(Val(3), 1.0, 2), comm=comm)
     wave = WaveProblem(forest, Element(Float64, 3); geometry=geo,
                        boundary=RadiativeBoundary())
-    mpi_inspiral(lines, "ballparticle", mpi_particle(wave, SVector(0.0, 0.0, 0.0)), 2)
-    mpi_binary(lines, wave)
+    mpi_case(lines, mode, "ballparticle") do
+        return mpi_inspiral(lines, "ballparticle",
+                            mpi_particle(wave, SVector(0.0, 0.0, 0.0)), 2)
+    end
+    mpi_case(() -> mpi_binary(lines, wave), lines, mode, "binary")
     return lines
 end
 
@@ -206,27 +250,33 @@ function write_lines(path, lines)
     return nothing
 end
 
-function mpi_main(out)
+function mpi_main(out, mode)
     MPI.Init()
     world = MPI.COMM_WORLD
     rank = MPI.Comm_rank(world)
-    MPI.Comm_size(world) == 3 || error("the workload runs at three ranks")
+    size = MPI.Comm_size(world)
+    size == (mode === :quick ? 2 : 3) ||
+        error("the workload runs at three ranks, or two in the quick mode")
 
-    lines = mpi_cases(world)
-    rank == 0 && write_lines(joinpath(out, "n3.txt"), lines)
+    lines = mpi_cases(world, mode)
+    rank == 0 && write_lines(joinpath(out, "n$size.txt"), lines)
 
-    sub = MPI.Comm_split(world, rank < 2 ? 0 : 1, rank)
-    n = MPI.Comm_size(sub)
-    lines = mpi_cases(sub)
-    MPI.Comm_rank(sub) == 0 && write_lines(joinpath(out, "n$n.txt"), lines)
-    rank == 2 && write_lines(joinpath(out, "n0.txt"), mpi_cases(nothing))
+    # At three ranks ranks 0 and 1 together and rank 2 alone, at two rank 0
+    # alone; then the last rank serially.
+    sub = MPI.Comm_split(world, rank < 2 && size == 3 ? 0 : rank, rank)
+    if rank < size - 1 || size == 3
+        n = MPI.Comm_size(sub)
+        lines = mpi_cases(sub, mode)
+        MPI.Comm_rank(sub) == 0 && write_lines(joinpath(out, "n$n.txt"), lines)
+    end
+    rank == size - 1 && write_lines(joinpath(out, "n0.txt"), mpi_cases(nothing, mode))
     MPI.Barrier(world)
     return nothing
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     try
-        mpi_main(only(ARGS))
+        mpi_main(ARGS[1], Symbol(ARGS[2]))
     catch err
         showerror(stderr, err, catch_backtrace())
         println(stderr)

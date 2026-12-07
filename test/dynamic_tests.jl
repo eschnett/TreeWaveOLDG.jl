@@ -88,6 +88,21 @@ end
     @test norm(tr.ȧ) <= 1e-12 * norm(F)
     @test dyn.scratch.last.residual <= 1e-14 * norm(F)
     @test particle_state(u, p)[1][1] == tr.z
+end
+
+# The hand-over and the two ways the source takes `ä`, each a `Dynamic` of
+# its own type and compiled again: the gate's.
+@tier :gate @testset "A pushed particle hands over from its past, and the source reads the ä it is told" begin
+    L, P = 4.0, 3
+    forest = wave_forest(Float64, Val(3), P, 2; roots=4, L=L)
+    wave = WaveProblem(forest, Element(Float64, P))
+    c = SVector(L / 2, L / 2, L / 2)
+    m = ParticleModel(; Q=0.1, ℓ=0.01, M=1.0)
+    past = uniform_motion((c + SVector(0.11, 0.07, 0.13),), (SVector(0.0, 0.0, 0.0),))
+    F = SVector(0.01, -0.02, 0.005)
+    p0 = InspiralProblem(wave, (m,), Window(c, 1.0, 1.75; continuity=P + 1),
+                         Dynamic((ConstantForce(F),), past))
+    u = inspiral_initial_state(p0)
     # The hand-over: from rest, `(1 - S) M a + S (M a - F) = 0` gives
     # `a = S F/M`, and its derivatives in time those of `S`, which a
     # blend whose time derivatives were lost would not; the remainder, a
@@ -141,7 +156,8 @@ end
     @test !dyn.scratch.last.fresh
 end
 
-@testset "A spring-held particle keeps its circle, slowed by the remainder's force" begin
+# Runs of the solved particle on a grid, a minute to four bounds-checked: the gate's.
+@tier :gate @testset "A spring-held particle keeps its circle, slowed by the remainder's force" begin
     # Guards the solve on the circle M4 measured: from the circle's
     # retarded field, a particle held by the spring that keeps it there
     # must get the circle's jets, but for the remainder's tangential force
@@ -206,7 +222,7 @@ end
     @test_throws ArgumentError Dynamic((F,), circle; source_addot=:corrected, source_tau=0)
 end
 
-@testset "The binary's solved jets keep its symmetry, and its centre of mass stays" begin
+@tier :gate @testset "The binary's solved jets keep its symmetry, and its centre of mass stays" begin
     # Guards two dynamic particles together (M6b): the binary of equal
     # masses and opposite charges is odd under the half-turn about its
     # centre's normal, and so is a grid centred there, so the joint solve
@@ -275,7 +291,8 @@ end
                                        predictor_external=(NoForce(),))
 end
 
-@testset "A binary resumed from a checkpoint takes the uninterrupted run's steps" begin
+# Eight minutes bounds-checked, the gate's run on its own: the full tier's.
+@tier :full @testset "A binary resumed from a checkpoint takes the uninterrupted run's steps" begin
     # Guards `bin/binary.jl`'s `--checkpoint`: a run stopped after a step
     # and resumed in a fresh motion and integrator must go on as if never
     # stopped, to the bit. The integrator's time not recomputed as

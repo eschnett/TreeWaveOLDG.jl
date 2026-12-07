@@ -1,7 +1,7 @@
 # `bin/binary.jl --mpi` against the serial run, on one node, before the
 # binary goes over several (`CODE.md`, "Running distributed"): the MPI
-# test alone (`test/mpi_tests.jl`, three ranks under MPICH's own
-# launcher, as `jobs/suite.toml` runs it), then the binary of
+# test alone (`test/mpi_tests.jl` in the full tier, three ranks under
+# MPICH's own launcher, as `jobs/full.toml` runs it), then the binary of
 # `jobs/binary_profile.toml`'s `h4` at two and four ranks, whose rows but
 # the seconds must be the serial run's to the bit.
 name = "binary_mpi_check"
@@ -12,10 +12,10 @@ time = "1:00:00"
 
 [[run]]
 label = "mpitest"
-cmd = "test/some_tests.jl mpi_tests.jl"
+cmd = "test/runtests.jl mpi_tests"
 env = "test"
 threads = 4
-vars = { HYDRA_LAUNCHER = "fork", MPIR_CVAR_CH4_SHM_POSIX_RELEASE_GATHER_ENABLE = "0" }
+vars = { HYDRA_LAUNCHER = "fork", MPIR_CVAR_CH4_SHM_POSIX_RELEASE_GATHER_ENABLE = "0", TREEWAVEOLDG_TEST_TIER = "full" }
 
 [[run]]
 label = "r2"

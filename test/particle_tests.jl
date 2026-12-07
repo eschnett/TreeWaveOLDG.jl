@@ -384,7 +384,8 @@ function naive_bracket(m, x, traj; order)
     return ∂ₜ² - ∇² + particle_density(m, x, traj.z, traj.v)
 end
 
-@testset "The bracket is assembled without cancellation" begin
+# A `BigFloat` reference on nested duals, about 90 s bounds-checked: the gate's.
+@tier :gate @testset "The bracket is assembled without cancellation" begin
     # Guards the assembly of the bracket: near the particle ∇²Ψ, (v·∇)²Ψ
     # and ρ are each of size Q/ℓ³, and subtracting them in Float64 would
     # lose digits. The cancellation-free Float64 bracket equals the naive
@@ -456,7 +457,8 @@ end
     end
 end
 
-@testset "The source is the residual of the windowed particle field" begin
+# A `BigFloat` reference on nested duals, about 90 s bounds-checked: the gate's.
+@tier :gate @testset "The source is the residual of the windowed particle field" begin
     # Guards the window terms of the source, -2∇W·∇Ψ̂ - Ψ̂∇²W, and the sum
     # over particles: S = ∂ₜ²(WΨ̂) - ∇²(WΨ̂) + Σρ, evaluated naively in
     # BigFloat, inside the window, in its transition and beyond it.

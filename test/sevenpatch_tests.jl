@@ -33,7 +33,8 @@ TreeWaveOLDG.affine_patch(::IdentityFrame, p) = true
     # read with the wrong face's frame, or a window shifted by one plane
     # makes them differ. The per-element truncation is then the element's
     # tensor projector, built another way, so equal to rounding.
-    for D in (2, 3), P in (2, 3)
+    @tier_each (D == 2 && P == 2 ? :quick : :gate) @testset "$(D)D, P = $P" for D in (2, 3),
+                                                                                  P in (2, 3)
         el = Element(Float64, P)
         forest = wave_forest(Float64, Val(D), P, 2; roots=2)
         pf = WaveProblem(forest, el)
@@ -122,7 +123,7 @@ end
     # the flat weights, fails the adjointness. The element's own projector
     # is the identity on `Q_{P-1}` and on nothing else, so it leaves the
     # result.
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         el = Element(Float64, P)
         forest, geo = sevenpatch_forest(Float64, P, 2; roots=(2, 2))
         p = WaveProblem(forest, el; geometry=geo, boundary=ZeroData())
@@ -156,7 +157,7 @@ end
     # build.
     @test TreeWaveOLDG.table_type(Float64) === TreeWaveOLDG.Float64x2
     @test TreeWaveOLDG.table_type(BigFloat) === BigFloat
-    for P in (2, 3), grading in (0, 1.5)
+    @tier_each p_tier(P) @testset "P = $P, grading = $grading" for P in (2, 3), grading in (0, 1.5)
         el = Element(Float64, P)
         forest, geo = sevenpatch_forest(Float64, P, 2; roots=(2, 1), Lc=1, R1=3,
                                         grading=grading)
@@ -181,7 +182,7 @@ end
     # vanishes in the shells' outermost elements and the Dirichlet data are
     # zero, so nothing crosses the outer sphere. The graded shells change
     # the frame and nothing else.
-    for P in (2, 3), truncate in (false, true), grading in (0, 1.5)
+    @tier_each p_tier(P) @testset "P = $P, truncate = $truncate, grading = $grading" for P in (2, 3), truncate in (false, true), grading in (0, 1.5)
         el = Element(Float64, P)
         forest, geo = sevenpatch_forest(Float64, P, 2; roots=(2, 2), grading=grading)
         p = WaveProblem(forest, el; geometry=geo, boundary=ZeroData(), truncate=truncate)
@@ -234,14 +235,15 @@ end
     # contraction that is wrong to `O(1)` breaks the rate; the bounds are
     # the measured rates (CODE.md, "The seven-patch ball" under "Measured
     # results") with room either side.
-    for P in (2, 3)
+    @tier_each (P == 2 ? :quick : :gate) @testset "P = $P" for P in (2, 3)
         rs = [sevenpatch_errors(; P=P, E=2, roots=(2s, 2s), tend=1/4) for s in (1, 2)]
         rate = convergence_rate([r.h for r in rs], [r.l2 for r in rs])
         @test P - 0.3 < rate < P + 0.4
     end
 end
 
-@testset "The graded shells widen by one ratio and keep the plane wave's rate" begin
+# The plane wave's rate again, on graded shells, 40 s bounds-checked: the gate's.
+@tier :gate @testset "The graded shells widen by one ratio and keep the plane wave's rate" begin
     # Along a shell's axis the radial elements of `grading = α` widen by
     # `e^{α/M}` from each to the next, `M` elements across the shell; a
     # fraction taken from the wrong end of the shell, or graded per root
@@ -275,7 +277,7 @@ end
     # the rate) leaves a difference of the size of the terms. `κ = 0`
     # without the `u/R` term holds the normal derivative at zero, and then
     # nothing crosses.
-    for P in (2, 3), (κ, ir) in ((1.0, true), (1.0, false), (0.5, true), (0.0, false)),
+    @tier_each p_tier(P) @testset "P = $P, κ = $κ, ir = $ir, truncate = $truncate" for P in (2, 3), (κ, ir) in ((1.0, true), (1.0, false), (0.5, true), (0.0, false)),
         truncate in (false, true)
 
         el = Element(Float64, P)
@@ -309,7 +311,8 @@ end
     @test isempty(p.boundary.faces)
 end
 
-@testset "An outgoing pulse leaves through Sommerfeld's condition and stays behind a wall" begin
+# Two runs to `t = 5`, 40 s bounds-checked: the gate's.
+@tier :gate @testset "An outgoing pulse leaves through Sommerfeld's condition and stays behind a wall" begin
     # The pulse of width 1/2 starts at the origin and has crossed the sphere
     # `R1 = 3` by `t = 5`. Under Sommerfeld's condition what is left is the
     # reflection and the discretization error, 3.5e-3 of the energy at this
@@ -333,7 +336,7 @@ end
     # cube does not carry over. With `√g = 1` and `S = I` the right-hand
     # sides must agree, and on an affine map the truncation is the
     # element's tensor projector, the flat path's own.
-    for D in (2, 3), P in (2, 3)
+    @tier_each (D == 2 && P == 2 ? :quick : :gate) @testset "$(D)D, P = $P" for D in (2, 3), P in (2, 3)
         el = Element(Float64, P)
         forest = wave_forest(Float64, Val(D), P, 2; roots=4, refined=true)
         @test maxlevel(forest) == 1
@@ -381,7 +384,7 @@ end
     # face. A coupling that is not adjoint, a frame read at the wrong
     # level's node, or a truncation that is not `√g`-orthogonal on the
     # refined blocks leaves a rate of the size of its terms.
-    for P in (2, 3), truncate in (false, true)
+    @tier_each p_tier(P) @testset "P = $P, truncate = $truncate" for P in (2, 3), truncate in (false, true)
         el = Element(Float64, P)
         forest, geo = sevenpatch_forest(Float64, P, 2; roots=(4, 1), refined=true)
         @test maxlevel(forest) == 1
@@ -403,7 +406,7 @@ end
     # shells' blocks hold theirs. A slot that points at another block's
     # tables, or a cube block sent through the per-element solve with no
     # tables, breaks the adjointness or the projection.
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         el = Element(Float64, P)
         forest, geo = sevenpatch_forest(Float64, P, 2; roots=(4, 1), refined=true)
         p = WaveProblem(forest, el; geometry=geo, boundary=ZeroData())
@@ -457,7 +460,7 @@ end
     # makes it grow by orders. The rate on a refined ball is measured by
     # `bin/nested_ball.jl` (CODE.md, "The seven-patch ball" under "Measured
     # results").
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         r0 = sevenpatch_errors(; P=P, E=2, roots=(4, 1), tend=1/4)
         r1 = sevenpatch_errors(; P=P, E=2, roots=(4, 1), tend=1/4, refined=true)
         @test r1.nblocks > r0.nblocks
@@ -486,7 +489,7 @@ TreeWaveOLDG.geometry_boundary(::ShearFrame) = false
     # wrong block, or a window shifted by one plane makes them differ; a
     # block whose frame varies, or is constant but not diagonal, must not
     # take the flat path at all.
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         el = Element(Float64, P)
         forest, geo = sevenpatch_forest(Float64, P, 2; roots=(4, 1), refined=true)
         p = WaveProblem(forest, el; geometry=geo, boundary=ZeroData())

@@ -3,7 +3,7 @@
 # state built from given arrays, the metric's inner product, the energy's
 # rate on a full geometry and its radiative boundary term, and how far a
 # state is from truncated. A helper, not a test: every test process
-# includes it before any test file (`TEST_HELPERS` in `runtests.jl`), so
+# includes it before any test file (`TEST_HELPERS` in `test_groups.jl`), so
 # that each file runs on its own.
 
 using LinearAlgebra: norm

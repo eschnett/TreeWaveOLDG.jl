@@ -57,7 +57,9 @@ end
     # first even and the second odd). Any other coarse ghost, a weight on
     # the wrong level, or a ghost from the wrong side leaves a residual of
     # the size of the terms.
-    for (D, P) in ((1, 3), (2, 2), (2, 3), (3, 2)), reflecting in (false, true)
+    cases = ((1, 3), (2, 2), (2, 3), (3, 2))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P, reflecting = $reflecting" for (D, P) in cases,
+                                                                                  reflecting in (false, true)
         forest = refined_forest(D, P; reflecting=reflecting)
         @test maxlevel(forest) == 1
         el = Element(Float64, P)
@@ -84,8 +86,11 @@ end
     # rate `Π ∂ₜv`, since `Π` is self-adjoint in the same inner product.
     # A coupling across a coarse-fine face that is not summation by
     # parts leaves a rate of the size of its terms.
-    for (D, P, reflecting) in ((1, 3, false), (2, 2, false), (2, 3, true), (3, 2, false)),
-        truncate in (true, false)
+    cases = [(D, P, reflecting, truncate)
+             for (D, P, reflecting) in ((1, 3, false), (2, 2, false), (2, 3, true), (3, 2, false))
+             for truncate in (true, false)]
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P, reflecting = $reflecting, truncate = $truncate" for (D, P, reflecting, truncate) in
+                                                                                                        cases
 
         forest = refined_forest(D, P; reflecting=reflecting)
         el = Element(Float64, P)
@@ -311,7 +316,7 @@ end
     # coarse three quarters (in 2D) set it. In 1D the L∞ error there is
     # bracketed too; in 2D it is not asserted, since the coarse ghost's
     # degree loss shows in it (**(open)** in `CODE.md`).
-    for D in (1, 2), P in 2:4
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for D in (1, 2), P in 2:4
         c, f = standing_errors(D, P; roots=4), standing_errors(D, P; roots=8)
         m4 = standing_errors(D, P; roots=4, refined=true)
         m8 = standing_errors(D, P; roots=8, refined=true)

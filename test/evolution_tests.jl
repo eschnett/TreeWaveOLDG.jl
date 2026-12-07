@@ -24,8 +24,9 @@ end
     # its window, the ghost plane at block faces, the dimension a
     # derivative runs along, and the tensor-product truncation of the
     # initial `v`. The right-hand side itself never truncates.
-    for (D, P, E, roots) in ((1, 3, 2, 3), (2, 2, 2, 3), (2, 3, 2, 2), (3, 1, 2, 3)),
-        truncate in (true, false)
+    cases = ((1, 3, 2, 3), (2, 2, 2, 3), (2, 3, 2, 2), (3, 1, 2, 3))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P, truncate = $truncate" for (D, P, E, roots) in cases,
+                                                                              truncate in (true, false)
 
         forest = wave_forest(Float64, Val(D), P, E; roots=roots)
         el = Element(Float64, P)
@@ -102,7 +103,7 @@ end
     # step's result — set to zero there, not merely kept at zero by the
     # linearity of the stages. The second half shows that it is the
     # limiter doing it: without the hooks the stages carry the mode.
-    for (D, P) in ((1, 3), (2, 2))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for (D, P) in ((1, 3), (2, 2))
         forest = wave_forest(Float64, Val(D), P, 2; roots=2)
         p = WaveProblem(forest, Element(Float64, P))
         u0 = initial_state(p, testdata(D))
@@ -146,7 +147,7 @@ end
     # wrong thread would only be slower; one that combined entries
     # differently would change the bits. Both paths must agree exactly,
     # at whatever thread count the suite runs.
-    for (D, P) in ((1, 3), (2, 2), (3, 1))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for (D, P) in ((1, 3), (2, 2), (3, 1))
         forest = wave_forest(Float64, Val(D), P, 2; roots=3)
         p = WaveProblem(forest, Element(Float64, P))
         u0 = initial_state(p, testdata(D))
@@ -171,7 +172,8 @@ end
     # shrinks. A stencil that was not summation by parts would leave a
     # change that does not go away. (The loss itself is not small here:
     # 200 steps of a few modes at `ω dt ≈ 0.2` lose up to 1%.)
-    for (D, P, truncate) in ((1, 3, true), (2, 2, true), (2, 3, false))
+    cases = ((1, 3, true), (2, 2, true), (2, 3, false))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P, truncate = $truncate" for (D, P, truncate) in cases
         losses = map((1, 1 // 2)) do cfl
             forest = wave_forest(Float64, Val(D), P, 2; roots=2)
             p = WaveProblem(forest, Element(Float64, P); truncate=truncate)
@@ -195,7 +197,7 @@ end
     # right-hand side and `truncate_state!`, puts RK4's limit on the
     # imaginary axis, `|λ dt| ≤ 2√2`, at the same `cfl` for every `P`. A
     # step that scaled as `hₑ/(P+1)` would let the limit fall as `1/P`.
-    for D in (1, 2), P in (1, 2, 4)
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for D in (1, 2), P in (1, 2, 4)
         forest = wave_forest(Float64, Val(D), P, 2; roots=2)
         p = WaveProblem(forest, Element(Float64, P))
         x = initial_state(p, (x, v) -> v == 1 ? sinpi(37 * sum(x) + 0.1) : 0.0)

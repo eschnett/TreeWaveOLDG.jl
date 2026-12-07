@@ -145,7 +145,7 @@ end
     # does not. The forty-eight outer blocks share four angular tables. The
     # truncation is idempotent, self-adjoint in the `√g`-weighted inner
     # product, and leaves `u` alone.
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         el = Element(Float64, P)
         forest, geo = thirteenpatch_forest(Float64, P, 2; roots=(2, 1, 2), Lc=1, Rm=2,
                                            R1=3.5)
@@ -179,7 +179,7 @@ end
     # Cholesky factor whose build loses a digit to `Float64`, in a constant
     # of the map or in `projector_mode`'s solve, rounds some entry
     # differently.
-    for P in (2, 3)
+    @tier_each p_tier(P) @testset "P = $P" for P in (2, 3)
         el = Element(Float64, P)
         forest, geo = thirteenpatch_forest(Float64, P, 2; roots=(2, 1, 2), Lc=1, Rm=2,
                                            R1=3.5)
@@ -217,7 +217,7 @@ end
     # `√g`-orthogonal there leaves a rate of the size of its terms. The
     # state vanishes in the outer shells' outermost elements and the
     # Dirichlet data are zero, so nothing crosses the outer sphere.
-    for P in (2, 3), truncate in (false, true)
+    @tier_each p_tier(P) @testset "P = $P, truncate = $truncate" for P in (2, 3), truncate in (false, true)
         el = Element(Float64, P)
         forest, geo = thirteenpatch_forest(Float64, P, 2; roots=(2, 1, 2))
         p = WaveProblem(forest, el; geometry=geo, boundary=ZeroData(), truncate=truncate)
@@ -234,7 +234,7 @@ end
 @testset "Through the thirteen-patch ball's radiative sphere the energy changes by its boundary term alone" begin
     # The outer sphere is the outer shells' face, where `S[k]` is radial;
     # the energy's rate is `-Σ w |S| (κ v² + u v/R)` there, to rounding.
-    for P in (2, 3), (κ, ir) in ((1.0, true), (0.0, false)), truncate in (false, true)
+    @tier_each p_tier(P) @testset "P = $P, κ = $κ, ir = $ir, truncate = $truncate" for P in (2, 3), (κ, ir) in ((1.0, true), (0.0, false)), truncate in (false, true)
         el = Element(Float64, P)
         forest, geo = thirteenpatch_forest(Float64, P, 2; roots=(2, 1, 1))
         p = WaveProblem(forest, el; geometry=geo, truncate=truncate,
@@ -254,7 +254,8 @@ end
     # The wave crosses every glue of both layers and is the Dirichlet data
     # on the outer sphere. The bounds are the measured rates (CODE.md, "The
     # thirteen-patch ball" under "Measured results") with room either side.
-    for P in (2, 3)
+    # `P = 2` in the quick tier, `P = 3` too in the gate.
+    @tier_each (P == 2 ? :quick : :gate) @testset "P = $P" for P in (2, 3)
         rs = [sevenpatch_errors(; P=P, E=2, roots=(2s, s, s), Rm=2, tend=1/4)
               for s in (1, 2)]
         rate = convergence_rate([r.h for r in rs], [r.l2 for r in rs])

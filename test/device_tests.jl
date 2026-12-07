@@ -59,8 +59,22 @@ const DEVICE_LABEL = string(nameof(typeof(DEVICE)))
 # `Float64` where the device has it, the type the host suite makes its
 # claims at; `Float32` on Metal, which has nothing else, and on CUDA as
 # well. On the CPU stand-in one type, since the comparison is exact there.
-const DEVICE_TYPES = DEVICE isa CPU ? (Float64,) :
-                     supports_float64(DEVICE) ? (Float64, Float32) : (Float32,)
+# `TREEWAVEOLDG_TEST_T=Float64` or `Float32` keeps one of them, so that the
+# gate runs the two in processes of their own (`jobs/gate-gpu.toml`); the
+# comparisons in `Float64` alone are then the `Float64` run's.
+const DEVICE_TYPES = let types = DEVICE isa CPU ? (Float64,) :
+                                 supports_float64(DEVICE) ? (Float64, Float32) :
+                                 (Float32,)
+    name = get(ENV, "TREEWAVEOLDG_TEST_T", "")
+    isempty(name) ? types :
+    name in ("Float64", "Float32") ?
+    filter(T -> T == (name == "Float64" ? Float64 : Float32), types) :
+    error("TREEWAVEOLDG_TEST_T must be \"Float64\" or \"Float32\", got \"$name\"")
+end
+
+# Whether the comparisons that only `Float64` makes run on the device: a
+# device with `Float64`, in a run that keeps it.
+const DEVICE_FLOAT64 = supports_float64(DEVICE) && Float64 in DEVICE_TYPES
 
 # The agreement asked of a result: a device may contract `a*b + c` into an
 # `fma` where the host does not, and its `sin` and `exp` are not Julia's,
@@ -117,7 +131,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
         host = far(CPU(), false)
         @test far(CPU(), true) == host
         @test norm(host) > 0
-        if supports_float64(DEVICE)
+        if DEVICE_FLOAT64
             @test device_close_arrays(far(DEVICE, true), host, Float64)
         end
     end
@@ -161,7 +175,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
         @test all(!isempty, plan.graded)
         @test norm(host) > 0
         @test graded(CPU(), true)[1] == host
-        if supports_float64(DEVICE)
+        if DEVICE_FLOAT64
             @test device_close_arrays(graded(DEVICE, false)[1], host, Float64)
         end
     end
@@ -203,7 +217,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
             @test !isempty(plan.near)
             @test norm(host) > 0
             @test norm(nested(CPU(), true)[1] - host) <= 1e-13 * norm(host)
-            if supports_float64(DEVICE)
+            if DEVICE_FLOAT64
                 @test device_close_arrays(nested(DEVICE, false)[1], host, Float64)
             end
         end
@@ -243,7 +257,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
             return p, Array(u), Array(du), source, F, Array(integ.u),
                    particle_forces(p, integ.u, 3dt), Array(ur)
         end
-        if supports_float64(DEVICE)
+        if DEVICE_FLOAT64
             for continuous in (true, false)
                 _, uh, duh, sh, Fh, u3h, F3h, urh = inspiral(CPU(), continuous)
                 pd, ud, dud, sd, Fd, u3d, F3d, urd = inspiral(DEVICE, continuous)
@@ -279,7 +293,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
             return Array(inspiral_initial_state(p; t=0.1,
                                                 retarded=Window(c, 1.5, 2.0; continuity=4)))
         end
-        if supports_float64(DEVICE)
+        if DEVICE_FLOAT64
             c = SV(2.03, 2.02, 2.01)
             ramped = ramped_circular_motion(c, 0.3, 0.2; past=0.4, ramp=0.6, n=2,
                                             depart=0.01, onset=0.3, n2=0)
@@ -326,7 +340,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
             return p, Array(u), Array(du), F, Array(integ.u),
                    particle_forces(p, integ.u, 3dt), norms, mean
         end
-        if supports_float64(DEVICE)
+        if DEVICE_FLOAT64
             _, uh, duh, Fh, u3h, F3h, nh, mh = ball_inspiral(CPU())
             pd, ud, dud, Fd, u3d, F3d, nd, md = ball_inspiral(DEVICE)
             L = TreeWaveOLDG.fieldlength(pd)

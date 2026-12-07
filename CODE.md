@@ -136,6 +136,9 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [Diagnostics](#diagnostics)
 - [File layout](#file-layout)
 - [Tests](#tests)
+  - [The tiers, and where each runs](#the-tiers-and-where-each-runs)
+  - [Measured](#measured)
+  - [What each file claims](#what-each-file-claims)
 - [Measured results](#measured-results)
   - [Convergence](#convergence)
   - [Reflecting walls](#reflecting-walls-1)
@@ -1228,8 +1231,8 @@ no stiffer mode, and `oldg_timestep`'s finest-level step is safe.
 - **Point interpolation.** TreeAMR's `interpolate` refuses an element
   set, which needs a basis that maps a position to its element's
   polynomial (**(open)** in TreeAMR); nothing here uses it.
-- **`test/reference.jl`'s global arrays**, which are uniform-only; the
-  refined tests use quadrature inner products instead.
+- **`test/helpers/reference.jl`'s global arrays**, which are
+  uniform-only; the refined tests use quadrature inner products instead.
 
 ## Adaptive refinement
 
@@ -1915,13 +1918,15 @@ agree to roundoff, exactly at one rank.** No sum feeds a decision: the
 step comes from a `min`, and the regrid's flags from TreeAMR's
 `max`-scaled indicator.
 
-**How it is tested.** `test/mpi_workload.jl` runs every case once under
-`mpiexec` on three ranks and three times in that launch, so that one
-compilation serves four groups: over all three ranks; over ranks 0 and 1
-while rank 2 runs the cases over a communicator of itself alone; and on
-rank 2 with no communicator. Ranks 0 and 1 run on three threads, rank 2
-on one (two programs under one `mpiexec`), so the comparison is across
-thread counts too. `test/mpi_tests.jl` compares the three distributed
+**How it is tested.** `test/mpi_workload.jl` runs every case of its
+mode once under `mpiexec` on three ranks and three times in that launch,
+so that one compilation serves four groups: over all three ranks; over
+ranks 0 and 1 while rank 2 runs the cases over a communicator of itself
+alone; and on rank 2 with no communicator. Ranks 0 and 1 run on three
+threads, rank 2 on one (two programs under one `mpiexec`), so the
+comparison is across thread counts too. The quick tier's mode runs on two
+ranks, of two threads and one, and its three groups: both ranks, rank 0
+alone and rank 1 with no communicator. `test/mpi_tests.jl` compares the three distributed
 groups with the serial one, every line that is not a sum with `==`.
 The cases: a line of two leaves, which at three ranks leaves one rank
 without blocks; a refined reflecting box; the seven-patch ball's
@@ -1933,13 +1938,20 @@ value and gradient, and the modes and flux on two spheres, where at
 three ranks both have faces of the averaging that two ranks share
 (asserted); and the binary's two dynamic particles in the ball's cube,
 two steps, their solved jets, the last solve's iterations, projections
-and residual, and their forces. `runtests.jl` starts the job
-before the first file where the machine has room (at least 12 CPU
-threads and 24 GB, or `TREEWAVEOLDG_TEST_MPI_CONCURRENT=1`), and
-`mpi_tests.jl`, last, collects it; about two minutes on the laptop
-before the binary's case, nearly all compilation, and 12 minutes alone
-on a Symmetry AMD node at four threads with it (job 607833), most of it
-three ranks compiling the solve on nested dual numbers.
+and residual, and their forces. Each tier runs a mode of it ("Tests"):
+the quick tier the line (of one leaf at two ranks, so that again one
+rank has none), the refined box and the adaptive blast, the gate tier
+every case but the binary, and the full tier the binary too. The suite
+runs `mpi_tests.jl` in a process of its own, beside the other files'
+processes where the core budget holds its ranks and after them where it
+does not; until 2026-12-07 `runtests.jl` started the job before the
+first file where the machine had room (at least 12 CPU threads and
+24 GB), and `mpi_tests.jl`, last, collected it. Every case but the
+binary takes about two minutes on the laptop, nearly all compilation;
+with the binary it took 12 minutes alone on a Symmetry AMD node at four
+threads (job 607833), most of it three ranks compiling the solve on
+nested dual numbers, and more than half an hour on GitHub's macOS
+runner, which killed it at its deadline ("Tests").
 
 **What is a rank's and what is the mesh's.** Over a distributed forest
 every block index, `nblocks(fs)`, `block_origins`, the state vector and
@@ -4111,12 +4123,19 @@ step is the field's right-hand side and the source.
   node and the problem's bytes beside `nested_waves.jl`'s nested boxes,
   run in the package environment; `jobs/nested_ball.jl` runs it on a
   Symmetry AMD node.
-- `test/reference.jl`: dense global operators built from the element's
-  tables, and the state rearranged into global arrays, which the kernels
-  are checked against.
+- `test/helpers/`: what the test files share, included by every test
+  process before any test file: the packages (`common.jl`), dense
+  global operators built from the element's tables and the state
+  rearranged into global arrays, which the kernels are checked against
+  (`reference.jl`), and the field-set and state helpers of the refined,
+  annulus and ball tests (`fields.jl`).
+- `test/runtests.jl`, `test/test_groups.jl`: the runner on TreeAMR's
+  shared `TreeTests`, and the files with their tiers ("Tests").
+- `ci/gate.sh`: the gate, TreeAMR's script run on this repository.
 - `jobs/`: the job specs of SimLaunch (`~/src/jl/SimLaunch`, its
   `SPEC.md`), one per study on a cluster, each naming its runs: the
-  suite three ways in one job (`suite.toml`), the benchmarks, the device
+  gate (`gate.toml`, `gate-gpu.toml`) and the full run (`full.toml`) of
+  the suite, the benchmarks, the device
   runs and the studies of the milestones, with a `[site.symmetry]` table
   each. SimLaunch takes a snapshot of the checkout, prepares its
   environments and compiled caches on the site, writes the batch script
@@ -4138,16 +4157,21 @@ corner and the block's integer corner, and for `isunified`, which
 `unified_tests.jl` asserts) and
 Julia 1.13, as TreeWave does, and IMEXRungeKutta 1.4 (for `reuse`),
 which is not registered and comes from its repository through
-`[sources]`, as in TreeHydro; `test/Project.toml` names it the same way.
-TreeAMR comes from the General registry. The particle needs
+`[sources]`, as in TreeHydro; `test/Project.toml` names it the same way,
+and the package itself by path, so that a test file runs on its own in
+`test/`'s environment. TreeAMR comes from the General registry; the
+tests need 0.3.4, the first release that ships the shared test code
+(`test/shared/TreeTests.jl`). The particle needs
 ForwardDiff 1 (time and space derivatives by dual numbers), StaticArrays
-1.9 (`isbits` 3-vectors) and LinearAlgebra. `.github/workflows/CI.yml` is TreeWave's test job:
-Julia 1.13 with `--check-bounds=yes` on Linux at one and four threads,
-and off pull requests on macOS too, with coverage to Codecov (two tiers,
-the same in every Tree* repository), and a viewer job
-that renders both blast-wave figures and uploads them, as TreeWave's
-does.
-Both jobs build precompiled code for one fixed CPU per OS,
+1.9 (`isbits` 3-vectors) and LinearAlgebra. `.github/workflows/CI.yml`
+holds TreeAMR's two GitHub runs ("Tests"): the quick tier on pull
+requests and pushes to `main`, Julia 1.13 with `--check-bounds=yes` on
+Linux in three jobs, and on a daily schedule when `main` changed (and
+every Monday) the gate tier on Linux at one and four threads, on macOS,
+with coverage to Codecov on a Linux cell without forced bounds checks,
+and a viewer job that renders both blast-wave figures and the annulus
+and uploads them, as TreeWave's does.
+Every job builds precompiled code for one fixed CPU per OS,
 `JULIA_CPU_TARGET=x86-64-v3` on Linux and `apple-m1` on macOS, and put
 that target into the cache key, as TreeWave's do: GitHub's Linux runners
 have several CPUs, and code built for `native` is refused by a runner
@@ -4158,16 +4182,131 @@ key. Each job prints its runner's CPU before the cache step.
 
 ## Tests
 
-`julia --project=. -e 'using Pkg; Pkg.test()'`, about six minutes and
-fifty seconds on the laptop at one thread and four and a half minutes
-at four, of which the particle, the transfer, the inspiral, the nested
-boxes and the prescribed paths take about four fifths; the inspiral's
-coarse 3D runs about 50 s of it on four threads, the nested boxes' about
-40 s more and the prescribed paths' about 50 s, and the refined forests'
-tests about 40 s on one. `test/runtests.jl` logs each file's name as it
-starts, with the time since the suite began: Test prints a testset's
-results only when the outermost one ends, so a run, most of an hour at
-one thread on CI, is otherwise silent until its summary.
+### The tiers, and where each runs
+
+The suite has the three tiers of TreeAMR's
+[`TESTING.md`](https://github.com/eschnett/TreeAMR.jl/blob/main/TESTING.md),
+the rules for every Tree* repository, chosen by `TREEWAVEOLDG_TEST_TIER`
+(`set_tier!("TreeWaveOLDG")` of the shared module). The default is
+`quick`, so a plain `Pkg.test()` runs the quick tier:
+
+| Tier | What it runs | Where, and its budget |
+|------|--------------|-----------------------|
+| `quick` (default) | every claim at its cheapest instance, but the few below | the laptop before a pull request is opened, five minutes on three cores; GitHub on every pull request and push, three jobs of at most ten minutes |
+| `gate` | every claim at every instance: all dimensions, orders and both float types, the particles' runs on a grid, the device tests on the CPU, and the MPI workload at three ranks | one cluster node and one GPU on a pull request's head commit before it is merged (`jobs/gate.toml`, `jobs/gate-gpu.toml`), runs of at most ten minutes; GitHub's scheduled run |
+| `full` | the gate, the binary resumed from a checkpoint, the inspiral's particle at rest, and the MPI workload's binary | `jobs/full.toml`, before a milestone's pull request is merged or a release that breaks the API |
+
+**The runner** is TreeAMR's shared `TreeTests` (its
+`test/shared/TreeTests.jl`, which Pkg installs with TreeAMR 0.3.4 and
+later). `test/runtests.jl` sets the tier and reads `test/test_groups.jl`,
+which lists the helper files, then every file with its tier, its seconds
+in the quick tier on the laptop and in the gate tier alone on a cluster
+core, and whether it starts subprocesses. The runner splits the files
+over processes by those weights, within the core budget
+`TREE_TEST_CORES` (three by default), under a machine-wide lock; a file
+runs whole in one process, after the helper files (`test/helpers/`),
+which hold everything two files share. A testset left to a later tier is
+marked `@tier :gate` or `@tier :full`, and a loop's instances
+`@tier_each` with `dim_tier(D)` (one dimension in the quick tier) or
+`p_tier(P)` (`P = 2`); such a testset is still in the summary, holding
+one skipped test, and the runner names it at the end. `--plain`,
+`--subprocesses` and `--shard=k/n` are the parts GitHub's jobs run, and a
+file named on the command line runs alone (`CLAUDE.md`, "Commands").
+`device_tests.jl` carries no marks, so that the GPU jobs can run it
+without the runner; the suite runs it, on the CPU standing in for a
+device, in the gate tier.
+
+**The MPI test** is the one file that spawns. It runs in a process of its
+own, after the groups where the budget is under twice `SPAWNING_CORES`
+(three in the quick tier, seven in the others) and beside them where it
+is not. Its workload has a mode per tier ("Running distributed"): the
+quick tier's at two ranks, the line, the refined box and the adaptive
+blast; the gate's at three, every case but the binary; the full tier's
+the binary too. In the gate it runs once, in `jobs/gate.toml`'s `mpi` run
+under the site's MPI; the other two runs pass `--plain`. CI's macOS cells
+pass `TREEWAVEOLDG_TEST_MPI=0`.
+
+**What the quick tier keeps, and what is the gate's** (2026-12-07,
+[history](HISTORY.md#tests)). The quick tier keeps one instance of every
+claim, its cheapest, and the gate takes the rest:
+
+- **The other dimensions and orders.** The right-hand side against the
+  dense operator, the truncation in every stage, the stage arithmetic by
+  owner, the energy, RK4's limit, the convergence of the sine and
+  reflected modes and of the refined forests' standing mode, and the
+  refined forests' skew-adjointness and energy keep 1D; the annulus', the
+  balls' and the transfer's loops keep `P = 2` or 1D; the seven-patch
+  identity map keeps 2D at `P = 2`.
+- **`Float32`**, the sine and the reflected mode's.
+- **Second instances of a claim that a cheaper testset makes:** the plane
+  wave's rate on graded shells, and the source projection's rate in 3D.
+- **The particles' runs on a grid**, a minute to four bounds-checked
+  each: the remainder of a moving particle on the box, the nested boxes
+  and in the ball, the circle stepped from uniform motion's far data,
+  hyperbolic motion's total field, the circle's radiation reaction, the
+  plane of two charges, the spring-held circle, and the binary's
+  symmetry; and the hand-over of a pushed particle and its two ways of
+  reading `ä`, each a `Dynamic` compiled again.
+- **The `BigFloat` references on nested duals**, about 90 s each: the
+  bracket against its naive difference, the source as the windowed
+  field's residual (in `particle_tests.jl` and on the exact circle in
+  `prescribed_tests.jl`), and the two-body predictor's orbit.
+- **The device tests on the CPU**, `device_tests.jl` whole, 230 s
+  bounds-checked (on Metal they are the local run's second half, and on
+  CUDA the gate's GPU job).
+
+**The claims with no quick instance**, since their cheapest instance is
+one of the runs or references above: the evolution of the particles on a
+grid (the remainder and force of a moving particle, on the box, the
+nested boxes and the ball; hyperbolic motion; the circle's radiation
+reaction; the spring-held circle; the binary), the bracket's and the
+source's `BigFloat` references, the two-body predictor's orbit, the
+outgoing pulse through the radiative sphere and behind a wall (the
+radiative boundary's energy rate keeps a quick instance), and the device
+plumbing on GitHub (the local run's Metal half has it). The particles'
+equations are in the quick tier through their right-hand side, the
+stage truncation, the transfer, the near field and the solve of a pushed
+particle at rest.
+
+**The full tier** adds what made a gate file longer than its ten minutes:
+the binary resumed from a checkpoint (8m22 bounds-checked, after the
+binary's 4 minutes in the same file), the inspiral's particle at rest
+(about 3.5 minutes, a special case of the moving one, which the gate
+keeps), and the MPI workload's binary, three ranks solving its jets,
+which took the workload past half an hour on GitHub's macOS runner.
+
+### Measured
+
+- **Before**, 2026-12-03: the suite in one process took 6m50 on the
+  laptop at one thread; CI's pull-request cells 1.5–2 hours on Linux and
+  about 3.5 hours on macOS; `jobs/suite.toml` 56, 27 and 60 minutes on
+  Symmetry.
+- **Each file alone**, bounds-checked at one thread on a Fir node with
+  the old one-process suite beside it (job 9030018, commit 1 of the
+  change): every file passes on its own; the longest were
+  `dynamic_tests.jl` 14m56, `mpi_tests.jl` with the binary 8m37,
+  `inspiral_tests.jl` 8m13 and `prescribed_tests.jl` 8m01; the old suite
+  at four threads 28m11, 10588 passed.
+- **The local run** (`Pkg.test()` on three cores, the laptop loaded 10–14
+  by other work): 4m35, the runner's total 264 s, three groups of 196, 210
+  and 212 s and then the MPI process's 48 s. The Metal half,
+  `device_tests.jl` in `Float32` on three threads, 1m50.
+- **The gate**, on a Fir node (EPYC 9655, 192 cores, the three runs
+  side by side, each process one file; job 9038718) and one Symmetry H200
+  (job 629403), on the working tree of this change: bounds-checked at one
+  thread 523 s, four threads 291 s, the MPI comparison 176 s (its
+  workload 157 s at three ranks), the device tests on CUDA 360 s in
+  `Float64` and 182 s in `Float32`. The slowest file sets each run's
+  time: `prescribed_tests.jl` at one thread (515 s), `particle_tests.jl`
+  at four (283 s).
+- **The full tier** on a Fir node, the three runs of `jobs/full.toml`
+  side by side (job 9041644): bounds-checked at one thread 988 s, set by
+  `dynamic_tests.jl` (983 s), four threads 491 s, and the MPI comparison
+  with the binary 553 s (its workload 545 s at three ranks), so the job's
+  two hours have room.
+- **GitHub's quick jobs**: GH_TIMES
+
+### What each file claims
 
 - `element_tests.jl`: the nodes integrate to degree `2P-1`, and no
   further; the wide derivative is the paper's matrix for `P = 2, 3, 4`
@@ -4514,7 +4653,7 @@ one thread on CI, is otherwise silent until its summary.
   `retarded_gradient` is the boosted Coulomb field's gradient in uniform
   motion to `10⁻¹²`, and the retarded field's centred differences on the
   circle and in hyperbolic motion to `10⁻⁷`.
-- `device_tests.jl`, after the others, on the device `TREEWAVEOLDG_TEST_BACKEND=cuda`
+- `device_tests.jl`, in the gate tier, on the device `TREEWAVEOLDG_TEST_BACKEND=cuda`
   or `metal` names, loaded only then and not a test dependency, or with
   the CPU standing in, as on CI, where it checks the plumbing: the state
   and the spacings come back on the device; the far rule over its list of
@@ -4539,7 +4678,8 @@ one thread on CI, is otherwise silent until its summary.
   and modes on a refined ball are the host's to `sqrt(eps)`. In `Float64` and
   `Float32` on CUDA, `Float32` on Metal; about a minute on the laptop's
   GPU.
-- `mpi_tests.jl`, last, with `mpi_jobs.jl` and `mpi_workload.jl`: a run
+- `mpi_tests.jl`, in a process of its own, with `mpi_jobs.jl` and
+  `mpi_workload.jl`: a run
   over MPI at one, two and three ranks, on three threads and on one, is
   the serial run on one thread, bit for bit in its state, its step, its
   leaves after a regrid, its maxima, the particles' forces and a
@@ -4549,9 +4689,9 @@ one thread on CI, is otherwise silent until its summary.
   blast, a particle on nested boxes and in the ball's cube whose
   averaging shares faces between ranks, its spheres' modes and flux, and
   the binary's two dynamic particles, their solved jets and the solve's
-  course ([Running distributed](#running-distributed)). About two
-  minutes on the laptop before the binary's case, started beside the
-  suite where there is room.
+  course ([Running distributed](#running-distributed)); in the quick
+  tier the line, the refined box and the adaptive blast at one and two
+  ranks, 48 s on the laptop.
 
 ## Measured results
 
