@@ -4304,7 +4304,17 @@ which took the workload past half an hour on GitHub's macOS runner.
   `dynamic_tests.jl` (983 s), four threads 491 s, and the MPI comparison
   with the binary 553 s (its workload 545 s at three ranks), so the job's
   two hours have room.
-- **GitHub's quick jobs**: GH_TIMES
+- **GitHub's quick jobs**, pull request #30's first run (Linux runners
+  of four vCPUs on a budget of three cores, bounds checks forced, no
+  cache): the plain files' two shares took 5m29 and 9m00 a job, the
+  runner's totals 224 s and 396 s, and the MPI test's job 3m27, its total
+  93 s; the rest of each job, two to three minutes, is installing and
+  precompiling (100 s of it on the slowest share's EPYC 7763). The shares
+  were split by the laptop's weights, which bounds-checked compilation on
+  GitHub does not follow (`refined_tests.jl` 183 s there against 28 s on
+  the laptop), so the quick tier now weighs a bounds-checked run by
+  GitHub's times (`seconds(quick, checked, gate)`), which split the same
+  files into groups of 261–272 s.
 
 ### What each file claims
 

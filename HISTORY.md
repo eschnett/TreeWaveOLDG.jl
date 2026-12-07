@@ -3478,7 +3478,10 @@ force's take-over, for M6b to take.
   - After: the local run 4m35 (at a load of 10–14), plus 1m50 on Metal;
     the gate on Fir 523 s bounds-checked, 291 s on four threads and 176 s
     for the MPI comparison, and on one H200 360 s and 182 s; the full tier
-    on Fir 988, 491 and 553 s; GitHub's quick jobs GH_SUMMARY.
+    on Fir 988, 491 and 553 s; GitHub's quick jobs on the first run 5m29, 9m00
+    and 3m27, the two plain shares unbalanced (224 s and 396 s of tests)
+    by the laptop's weights, after which a bounds-checked quick run takes
+    GitHub's weights.
 
 ## Dependencies
 
