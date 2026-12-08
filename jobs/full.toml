@@ -1,0 +1,67 @@
+# The full run (TreeAMR's TESTING.md, "Full, on a cluster"): every test file
+# of the full tier on one CPU node, three ways side by side — bounds-checked
+# at one thread, at four threads, and the MPI comparison with the binary —
+# each run splitting its files over the processes its `TREE_TEST_CORES`
+# allows (`test/test_groups.jl`). Due before the pull request that lands a
+# milestone is merged, before a release that breaks the API, and once in
+# any week in which `main` changed. By hand, from the commit to be tested:
+#
+#     simlaunch snapshot . --study <study> --rev <commit> --note "<what for>"
+#     simlaunch prepare <study> --site trillium --spec jobs/full.toml
+#     simlaunch submit <study> jobs/full.toml --site trillium
+#     simlaunch after <study> jobs/full.toml --site trillium
+#
+# Until 2026-12-07 this was `jobs/suite.toml`, the one-process suite plain,
+# on four threads and bounds-checked side by side on a Symmetry node (56, 27
+# and 60 minutes, job 606982), run before every pull request; the gate
+# (`jobs/gate.toml`) is now the check before a merge, and this the run of
+# everything.
+name = "full"
+description = "TreeWaveOLDG's full tier: bounds-checked, on threads, and under MPI"
+env = "test"
+mode = "parallel"
+
+# The MPI test starts MPICH_jll's `mpiexec` from inside the job: without
+# fork, Hydra starts its ranks with `srun`, which waits for a step the job
+# already holds; without the last, MPICH crashes in its first collective on
+# the AMD nodes.
+[vars]
+TREEWAVEOLDG_TEST_TIER = "full"
+TREE_TEST_VERBOSE = "1"
+HYDRA_BOOTSTRAP = "fork"
+HYDRA_LAUNCHER = "fork"
+MPIR_CVAR_CH4_SHM_POSIX_RELEASE_GATHER_ENABLE = "0"
+
+[site.symmetry]                     # one AMD node, 64 cores
+julia = "1.13"                      # the project's floor, on Symmetry only
+time = "2:00:00"
+
+[site.trillium]                     # one node, 192 cores
+time = "2:00:00"
+
+[site.fir]                          # one node, 192 cores
+time = "2:00:00"
+
+[[run]]
+label = "bounds"
+cmd = "test/runtests.jl --plain"
+threads = 1
+julia_args = ["--check-bounds=yes"]
+vars = { TREE_TEST_CORES = "32" }
+
+[[run]]
+label = "threads"
+cmd = "test/runtests.jl --plain"
+threads = 4
+vars = { TREE_TEST_CORES = "24" }
+
+[[run]]
+label = "mpi"
+cmd = "test/runtests.jl mpi_tests"
+threads = 1
+vars = { TREE_TEST_CORES = "8" }
+
+# One line a run: the run's last line says whether it passed and how long it
+# took.
+[after]
+cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"full $(basename \"$(dirname \"$d\")\"): $(grep -h '^TreeWaveOLDG tests, ' \"$d\"/output.log | tail -1)\"; done"

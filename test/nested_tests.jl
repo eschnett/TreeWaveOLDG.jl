@@ -212,7 +212,8 @@ end
     end
 end
 
-@testset "On nested boxes a moving particle keeps its remainder, and no force" begin
+# Two 3D runs, about four minutes bounds-checked: the gate's.
+@tier :gate @testset "On nested boxes a moving particle keeps its remainder, and no force" begin
     # Guards the inspiral on nested boxes as a whole: the coarse levels,
     # their coarse-fine faces and the finest level's transfer together
     # have to leave the exact remainder `(1 - W)Φ_C(z + vt)` of a

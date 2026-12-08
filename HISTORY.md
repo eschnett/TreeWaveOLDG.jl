@@ -25,6 +25,7 @@ patches.
 - [Threads and the integrator](#threads-and-the-integrator)
 - [Particles](#particles)
   - [What the plan said of its finished milestones](#what-the-plan-said-of-its-finished-milestones)
+- [Tests](#tests)
 - [Dependencies](#dependencies)
 
 ## Scope and non-goals
@@ -3415,6 +3416,72 @@ force's take-over, for M6b to take.
   hundred times the field at `r = 48`, and on the circle what it sent in
   crossed the shells at about twice the speed of light. Became M8d
   (2026-11-14).
+
+## Tests
+
+- 2026-12-07: **`main` red on macOS since 2026-11-29.** The last three
+  runs on `main` and the scheduled one of 2026-11-30 failed on the macOS
+  cell alone, with one error: the MPI test's workload "did not finish in
+  1800 s", its stderr empty. Commit 56bc872 (M6b's `d/8`, merged with
+  pull request #24 on 2026-11-29) had added the binary's case to
+  `test/mpi_workload.jl`, which runs every case three times in one launch.
+  The test's wall time on CI went from 220 s (Linux, four threads), 379 s
+  (Linux, one thread) and 1060 s (macOS) on 2026-11-28 to 1557–1694 s,
+  944–1645 s and more than 1800 s: Linux finished just under the deadline
+  with every line equal, and macOS, whose runner has three vCPUs for the
+  workload's seven threads, was killed at it. A deadline too short for the
+  slowest runner, not a fault of the package. The tiers below fix it: the
+  deadline is an hour, the binary's case is the full tier's, and CI's
+  macOS cells run no MPI comparison.
+- 2026-12-07: **TreeAMR's three tiers** (`TESTING.md`), at Erik
+  Schnetter's request, as in TreeAMR, TreeWave, TreeIOHDF5,
+  TreeMultiPatch, TreeWaveGR, TreeHydro and TreeGeneralizedHarmonic. Before
+  it the suite was one process of 24 files in a fixed order, 6m50 on the
+  laptop at one thread; CI ran all of it on every pull request, 1.5–2 hours
+  a Linux job and about 3.5 hours on macOS, and `jobs/suite.toml` ran it
+  three ways on Symmetry before a pull request (56, 27 and 60 minutes, job
+  606982).
+  - First every file was made to run on its own after helper files
+    (its own commit, checked on Fir: every file alone bounds-checked, and
+    the old one-process suite at four threads, 10588 passed, job 9030018): `refined_tests.jl`'s
+    `scrambled`, `owned`, `node_weights` and `state_of`, which the
+    annulus, ball and adaptive tests used, `annulus_tests.jl`'s
+    `metric_inner` and `statevar`, `sevenpatch_tests.jl`'s `ZeroData`,
+    `ownedvars`, `energy_rate` and `radiative_rate`, which the
+    thirteen-patch ball used, and `evolution_tests.jl`'s `untruncated`,
+    which the inspiral used, went to `test/helpers/fields.jl`;
+    `test/reference.jl` to `test/helpers/reference.jl`; `annulus_tests.jl`
+    imports `solve!` itself, which it had taken from an earlier file.
+    `test/some_tests.jl`, which ran named files, went: `runtests.jl`
+    with the files named does it.
+  - Then the tiers, measured file by file and testset by testset on Fir
+    and on the laptop. The quick tier keeps every claim at its cheapest
+    instance; the gate takes the other dimensions, orders and float
+    types, the particles' runs on a grid, the `BigFloat` references, the
+    device tests on the CPU and the MPI workload at three ranks; the
+    full tier takes what kept a gate file over ten minutes, the binary
+    resumed from a checkpoint (8m22) and the inspiral's particle at rest,
+    and the MPI workload's binary. `CODE.md`, "Tests", has the list and
+    the claims that have no quick instance.
+  - The MPI test no longer starts its job at the top of the suite where
+    the machine has room (12 threads, 24 GB): it is a file that spawns,
+    and the core budget places it. Its workload has a mode per tier, the
+    quick one on two ranks of two threads and one. `device_tests.jl`
+    takes `TREEWAVEOLDG_TEST_T`, so that the gate's GPU job runs `Float64`
+    and `Float32` in two processes.
+  - `jobs/suite.toml` became `jobs/full.toml`; `jobs/gate.toml`,
+    `jobs/gate-gpu.toml` and `ci/gate.sh` (TreeAMR's) are new. CI runs the
+    quick tier in three jobs on pull requests and pushes, and the gate
+    tier daily when `main` changed and every Monday, on Linux at one and
+    four threads, macOS (no MPI) and with coverage on Linux (until now
+    the macOS cell's), and the viewer, which left the pull requests.
+  - After: the local run 4m35 (at a load of 10–14), plus 1m50 on Metal;
+    the gate on Fir 523 s bounds-checked, 291 s on four threads and 176 s
+    for the MPI comparison, and on one H200 360 s and 182 s; the full tier
+    on Fir 988, 491 and 553 s; GitHub's quick jobs on the first run 5m29, 9m00
+    and 3m27, the two plain shares unbalanced (224 s and 396 s of tests)
+    by the laptop's weights, after which a bounds-checked quick run takes
+    GitHub's weights.
 
 ## Dependencies
 

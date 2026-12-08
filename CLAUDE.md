@@ -49,26 +49,78 @@ and non-goals").
 
 ## Commands
 
+The suite has the three tiers of TreeAMR's
+[`TESTING.md`](https://github.com/eschnett/TreeAMR.jl/blob/main/TESTING.md),
+chosen by **`TREEWAVEOLDG_TEST_TIER`** (`quick`, the default, `gate`,
+`full`); its files, their tiers and their seconds are
+`test/test_groups.jl`, and the runner is TreeAMR's shared `TreeTests`
+(`CODE.md`, "Tests"). The local run, before a pull request is opened — the
+quick tier on a budget of three cores (`TREE_TEST_CORES`), in three
+processes and then the MPI test, under the machine-wide test lock, about
+four and a half minutes (4m35 at a load of 10–14); then the device half on
+Metal, below, about two minutes:
+
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
-julia --project=. -e 'using Pkg; Pkg.test(; julia_args = ["--check-bounds=yes"])'
-julia --project=. -e 'using Pkg; Pkg.test(; julia_args = ["--threads=4"])'
+JULIA_NUM_PRECOMPILE_TASKS=3 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-The first takes about 6m50 on the laptop, the third about 4m30. The
-kernels are `@inbounds`, so run the second one too after touching a
-kernel or the layout.
+The same from `test/`'s own environment, which is how one file runs alone
+after the helpers (`test/helpers/`), whatever its tier, and how a tier or a
+split is chosen: `--plain` is the files without the MPI test,
+`--subprocesses` the MPI test alone, `--shard=k/n` the `k`-th of `n` shares
+of the plain files, and `TREE_TEST_VERBOSE=1` prints every testset's time.
+The kernels are `@inbounds`, so after touching a kernel or the layout run
+the files that cover it with `--check-bounds=yes` too:
+
+```bash
+julia --project=test --check-bounds=yes test/runtests.jl refined_tests annulus_tests
+```
+
+```bash
+TREEWAVEOLDG_TEST_TIER=gate julia --project=test test/runtests.jl
+```
 
 Runs on a cluster go through SimLaunch's job specs in `jobs/` (its
 `CONVERTING.md` and `SPEC.md` in `~/src/jl/SimLaunch`): a snapshot of
-the checkout, prepared once per site, then one job per spec. Before a
-pull request the suite runs on Symmetry three ways in one job, about an
-hour; a changed file is a new snapshot under a new study name:
+the checkout, prepared once per site, then one job per spec.
+
+**The gate** is the gate tier on one 192-core Alliance node, three runs
+side by side (`jobs/gate.toml`: bounds-checked at one thread, four threads,
+and the MPI test under the site's MPI), and the device tests on one GPU in
+`Float64` and `Float32` (`jobs/gate-gpu.toml`), on a pull request's head
+commit before it is merged. `ci/gate.sh` is TreeAMR's script: `submit`
+snapshots the commit and submits both, `collect --post <sha>` sets the
+commit's status `gate`. Submitting is a cluster test job; posting is
+public — ask Erik each time, as for a push:
 
 ```bash
-simlaunch snapshot . --study twoldg-<commit> --note "<what it is for>"
-simlaunch prepare twoldg-<commit> --site symmetry --spec jobs/suite.toml
-simlaunch submit twoldg-<commit> jobs/suite.toml --site symmetry
+ci/gate.sh submit --site trillium --gpu-site symmetry
+```
+
+```bash
+ci/gate.sh collect --site trillium --gpu-site symmetry --post <sha>
+```
+
+**The full run** is `jobs/full.toml`, the full tier bounds-checked, at four
+threads and the MPI test with the binary, side by side on one node
+(Symmetry or Trillium), before a milestone's pull request is merged or a
+release that breaks the API (its header has the commands). It replaces
+`jobs/suite.toml`, the whole suite three ways before every pull request.
+
+**The MPI test** is the one file that starts subprocesses (`spawns = true`
+in `test/test_groups.jl`): the suite runs it in a process of its own,
+beside the groups where the budget is at least twice `SPAWNING_CORES` and
+after them where it is not (on three cores, after). `mpi_tests.jl` starts
+`mpi_workload.jl` under `MPI.mpiexec()`: in the quick tier on two ranks of
+two threads and one, the line, the refined box and the adaptive blast; in
+the gate tier on three ranks of three, three and one threads, every case
+but the binary; in the full tier the binary too ("Running distributed").
+It is skipped where the budget is under three cores;
+`TREEWAVEOLDG_TEST_MPI=1` or `0` decides it by hand, and CI's macOS cells
+pass `0`. Alone:
+
+```bash
+julia --project=test test/runtests.jl mpi_tests
 ```
 
 The viewer, in its own environment (CairoMakie is not a package
@@ -110,8 +162,12 @@ On a GPU ("On a device"): the device tests and both benchmarks take
 laptop's GPU has no `Float64`), in an environment of your own that
 `Pkg.develop`s the checkout and adds Metal, TreeAMR, StaticArrays,
 ForwardDiff and IMEXRungeKutta, since no device package is a dependency;
-about a minute. On Symmetry `jobs/gpu.toml` runs them on one H200 in
-`Float64` and `Float32`, and `bin/far_rule.jl`, the far rule of the
+about two minutes. The device tests on Metal are the local run's second half,
+after `Pkg.test()`. `device_tests.jl` runs on its own, without the
+runner and its helpers, so that the GPU jobs can run it as it is;
+`TREEWAVEOLDG_TEST_T=Float64` or `Float32` keeps one type. The gate runs
+it on CUDA (`jobs/gate-gpu.toml`); on Symmetry `jobs/gpu.toml` runs it on
+one H200 beside the benchmarks, and `bin/far_rule.jl`, the far rule of the
 source projection on the device. `bin/nested_ball.jl`,
 `bin/prescribed.jl` and `bin/uniform_motion.jl` take `--backend=cuda`
 too, the particle drivers in `Float64` only, so not on Metal;
@@ -119,17 +175,8 @@ too, the particle drivers in `Float64` only, so not on Metal;
 on an H200:
 
 ```bash
-TREEWAVEOLDG_TEST_BACKEND=metal julia --project=<env> -t 4,0 test/device_tests.jl
+TREEWAVEOLDG_TEST_BACKEND=metal julia --project=<env> -t 3,0 test/device_tests.jl
 julia --project=<env> -t 4,0 bin/ball_benchmark.jl --backend=metal --type=f32 --scan=2:1:4
-```
-
-The MPI test ("Running distributed") runs as the suite's last file, its
-`mpiexec` job of three ranks started beside the suite; alone, in an
-environment of your own that `Pkg.develop`s the checkout and adds MPI,
-TreeAMR, StaticArrays, Test and IMEXRungeKutta, about two minutes:
-
-```bash
-julia --project=<env> -e 'using Test; include("test/mpi_tests.jl")'
 ```
 
 On Symmetry `jobs/distributed_gpu.toml` runs the CUDA device tests and
@@ -266,10 +313,10 @@ julia --project=. -t 4,0 bin/flux.jl
 julia --project=. bin/flux.jl --v=0.2 4=flux-h4.tsv 6=flux-h6.tsv 8=flux-h8.tsv
 ```
 
-A few of the suite's files, on four threads and with
+A few of the suite's files in the full tier, on four threads and with
 `--check-bounds=yes` side by side, go to Symmetry through
-`jobs/tests_by_part.jl`, whose `parts` name them (`test/some_tests.jl`);
-a new part is a new snapshot.
+`jobs/tests_by_part.jl`, whose `parts` name them (`test/runtests.jl`
+with the files named); a new part is a new snapshot.
 
 The movie of two charges on a circle ("The movie"): `bin/orbit_movie.jl`
 writes frames of the field in the orbit's plane, `bin/orbit_exact.jl`
@@ -618,15 +665,18 @@ guards.
   or merge to `main` without being asked.
 - Not registered. TreeAMR 0.3.3 (with M17's forests of patches,
   `locate_point` in a patch, M22's closed blocks and `isunified`) comes
-  from the General registry, not from a local checkout; IMEXRungeKutta,
-  which is not registered, from its GitHub repository through
-  `[sources]` in `Project.toml` and `test/Project.toml`.
-- CI (`.github/workflows/CI.yml`) runs the suite with
-  `--check-bounds=yes` on Linux at one and four threads, and on `main`,
-  weekly and on dispatch also on macOS, with the coverage; Markdown-only
-  changes and tags run nothing. So run the full suite locally before
-  opening a pull request: that is the macOS run the pull request does not
-  get. Do not drop its `check_bounds: 'yes'` line ("The right-hand side").
+  from the General registry, not from a local checkout, and the tests need
+  0.3.4, the first release that ships the shared test code;
+  IMEXRungeKutta, which is not registered, from its GitHub repository
+  through `[sources]` in `Project.toml` and `test/Project.toml`.
+- CI (`.github/workflows/CI.yml`) runs the quick tier with
+  `--check-bounds=yes` on Linux on pull requests and pushes to `main`, in
+  three jobs; daily when `main` changed and every Monday it runs the gate
+  tier on Linux at one and four threads, on macOS and with the coverage,
+  and the viewer. Markdown-only changes and tags run nothing. So run the
+  local run before opening a pull request (above), and the gate before it
+  is merged. Do not drop its `check_bounds: 'yes'` lines ("The right-hand
+  side").
 - `Manifest.toml` (root and `bin/`), `bin/output/`, `simlaunch-data/`
   (where `simlaunch fetch` puts results) and `TODO.md` are gitignored. `bin/` has its own Manifest, so after a dependency change
   update both, or the viewer fails on an API the tests already use. `TODO.md` is the owner's

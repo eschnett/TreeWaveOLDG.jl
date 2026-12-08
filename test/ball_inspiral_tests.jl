@@ -228,7 +228,8 @@ end
     @test_throws "forest has patches" TWB.ParticleFrame(wave.fs)
 end
 
-@testset "In the ball a moving particle keeps the nested boxes' remainder" begin
+# Runs of a minute or more bounds-checked: the gate's.
+@tier :gate @testset "In the ball a moving particle keeps the nested boxes' remainder" begin
     # Guards the inspiral in the ball as a whole: the cube's metric terms,
     # the shells and the transfer through the cube's map have to evolve a
     # uniformly moving particle's remainder as the nested boxes do, inside
@@ -253,7 +254,7 @@ end
     @test ball.force ≈ boxes.force rtol = 1e-12
 end
 
-@testset "In the ball a circle steps from uniform motion's far data" begin
+@tier :gate @testset "In the ball a circle steps from uniform motion's far data" begin
     # Guards `far = :uniform` on the ball (INSPIRAL-PLAN.md, M8d): the
     # ball has to take the data whose far field is that of the tangent
     # line and evolve them, and beyond the window they are far smaller

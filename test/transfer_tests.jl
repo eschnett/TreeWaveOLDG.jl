@@ -124,12 +124,14 @@ end
         gather!(ref, p.fs)
         return quadrature_norm(p.fs, el, du .- ref; vars=2:2)
     end
-    for D in (1, 2), P in (2, 3, 4)
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for D in (1, 2), P in (2, 3, 4)
         errs = [projection_error(D, P, roots) for roots in (2, 4, 8)]
         @test convergence_rate([1 / 2, 1 / 4, 1 / 8], errs) > P - 0.1
     end
-    errs = [projection_error(3, 2, roots) for roots in (2, 4)]
-    @test log2(errs[1] / errs[2]) > 2 - 0.2
+    @tier :gate @testset "3D, P = 2" begin
+        errs = [projection_error(3, 2, roots) for roots in (2, 4)]
+        @test log2(errs[1] / errs[2]) > 2 - 0.2
+    end
 end
 
 @testset "The projection is adjoint to the reconstruction" begin
@@ -299,7 +301,7 @@ end
     # the projection. The reference is the nested rule over each element,
     # serially; the two sum in the same order and differ by an ulp where the
     # compiler fuses a `muladd` in one and not the other.
-    for (D, P) in ((1, 3), (2, 2), (3, 3))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for (D, P) in ((1, 3), (2, 2), (3, 3))
         forest = wave_forest(Float64, Val(D), P, 2; roots=2)
         p = WaveProblem(forest, Element(Float64, P))
         t = TransferTables(Float64, P)
@@ -331,7 +333,7 @@ end
     # Guards the graded rule's contraction one dimension at a time as the
     # points are visited, in the state's node order, against the tensor
     # Gauss rule applied point by point with the element's basis.
-    for (D, P) in ((1, 4), (2, 3), (3, 3))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for (D, P) in ((1, 4), (2, 3), (3, 3))
         t = TransferTables(Float64, P)
         g = t.graded[2]
         lo = SVector(ntuple(d -> 0.1d, D))
@@ -555,7 +557,7 @@ end
     # Guards `reconstruct`'s element lookup and Lagrange evaluation away
     # from the nodes: exact on polynomials of degree P per dimension, with
     # its gradient, and equal to the stored value at a node.
-    for (D, P) in ((1, 4), (2, 3), (3, 2))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for (D, P) in ((1, 4), (2, 3), (3, 2))
         forest = wave_forest(Float64, Val(D), P, 2; roots=2)
         el = Element(Float64, P)
         p = WaveProblem(forest, el)

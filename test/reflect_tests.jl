@@ -23,7 +23,7 @@ end
     # same kernels as on the periodic box must reproduce the reflected mode to
     # the paper's bound O(hₑ^P). A wrong parity (even gradient, say) leaves
     # an O(1) flux on the wall and the rate falls apart.
-    for D in (1, 2), P in 2:3
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for D in (1, 2), P in 2:3
         r = reflect_rates(D, P)
         @test P - 0.35 < r.l2 < P + 0.4
         @test P - 1.0 < r.linf < P + 0.6
@@ -65,7 +65,8 @@ end
     @test all(p.grads[j].parity[1][mod1(j + 1, 2)] === EvenParity for j in 1:2)
 end
 
-@testset "Float32 reflecting runs and agrees at coarse resolution" begin
+# The second float type is the gate's.
+@tier :gate @testset "Float32 reflecting runs and agrees at coarse resolution" begin
     r32 = reflect_errors(Float32, Val(1); P=3, E=2, roots=2)
     r64 = reflect_errors(Float64, Val(1); P=3, E=2, roots=2)
     @test r32.l2 isa Float32

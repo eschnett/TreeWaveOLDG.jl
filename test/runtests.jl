@@ -1,52 +1,114 @@
+# The test suite (TreeAMR's TESTING.md has the rules; "Tests" in CODE.md what
+# is in which tier). With no arguments it runs the files of this run's tier,
+# `TREEWAVEOLDG_TEST_TIER` (`quick` unless set; `gate`, `full`), split over as
+# many processes as the core budget allows, `TREE_TEST_CORES` (3 unless set),
+# holding the machine-wide test lock. With test file names as arguments it
+# runs those, in this process, whatever their tier:
+#
+#     julia --project=test test/runtests.jl refined_tests annulus_tests
+#
+# which is also how each process of the suite is started. `--plain` and
+# `--subprocesses` narrow the suite to the files that start no subprocess of
+# their own, or to the one that does (the MPI comparison): the halves CI runs
+# as separate jobs. `--shard=k/n` keeps the `k`th of `n` shares of the plain
+# files, by weight, which is how CI splits the plain half over jobs.
+# `TREE_TEST_VERBOSE=1` prints every testset's time.
+#
+# The suite is expected to pass, with identical numbers, at any thread count.
+# `Pkg.test` does not inherit `-t`, so the thread count has to be passed
+# explicitly (`CLAUDE.md`).
+#
+# The shared test code, `TreeTests`, comes from the TreeAMR this suite tests
+# against, which ships its `test/` directory from 0.3.4 on.
+
 using Test
 using TreeAMR
-using TreeWaveOLDG
 
-@info "Running the tests on $(Threads.nthreads()) thread(s)"
+include(joinpath(pkgdir(TreeAMR), "test", "shared", "TreeTests.jl"))
+using .TreeTests
 
-include("reference.jl")
+const TIER = set_tier!("TreeWaveOLDG")
+include("test_groups.jl")
 
-# The MPI test's `mpiexec` job, started now where the machine has room for
-# it beside the suite, so that its compilation overlaps the files below
-# rather than following them; `mpi_tests.jl` collects it, or runs it then
-# where it was not started. See `mpi_jobs.jl`.
-include("mpi_jobs.jl")
-start_mpi_job!()
+const VERBOSE = get(ENV, "TREE_TEST_VERBOSE", "") == "1"
 
-# Test prints a testset's results only when the outermost one ends, so
-# without these lines a run is silent from its first file to its summary,
-# which at one thread on CI takes most of an hour; with them a slow or
-# stuck run shows which file it is in. Each file's name as it starts, with
-# the time since the suite began.
-const SUITE_START = time()
-function testfile(name)
-    @info "$name, at $(round(Int, time() - SUITE_START)) s"
-    return include(name)
+const START = time()
+const PASSED = Ref(false)
+
+const OPTIONS = filter(startswith("--"), ARGS)
+const NAMED = filter(!startswith("--"), ARGS)
+const SHARD = let s = filter(startswith("--shard="), OPTIONS)
+    isempty(s) ? nothing : Tuple(parse.(Int, split(chop(only(s); head=8, tail=0), '/')))
+end
+all(o -> o in ("--plain", "--subprocesses") || startswith(o, "--shard="), OPTIONS) &&
+    (SHARD === nothing || 1 <= SHARD[1] <= SHARD[2]) ||
+    throw(ArgumentError("the options are --plain (the files that start no subprocess), " *
+                        "--subprocesses (the one that does) and --shard=k/n (the kth " *
+                        "of n shares of the plain files); got " * join(OPTIONS, " ")))
+
+# The `k`th of `n` shares of `files`, by weight: the heaviest first, each to the
+# lightest share so far, as `suite_plan` packs its groups.
+function shard_files(files, (k, n))
+    loads = zeros(Int, n)
+    owner = zeros(Int, length(files))
+    for i in sortperm([f.seconds for f in files]; rev=true, alg=MergeSort)
+        owner[i] = argmin(loads)
+        loads[owner[i]] += files[i].seconds
+    end
+    return files[owner .== k]
 end
 
-@testset "TreeWaveOLDG.jl" begin
-    testfile("element_tests.jl")
-    testfile("layout_tests.jl")
-    testfile("evolution_tests.jl")
-    testfile("sinewave_tests.jl")
-    testfile("reflect_tests.jl")
-    testfile("refined_tests.jl")
-    testfile("annulus_tests.jl")
-    testfile("sevenpatch_tests.jl")
-    testfile("extraction_tests.jl")
-    testfile("thirteenpatch_tests.jl")
-    testfile("adaptive_tests.jl")
-    testfile("unified_tests.jl")
-    testfile("blast_tests.jl")
-    testfile("particle_tests.jl")
-    testfile("predictor_tests.jl")
-    testfile("transfer_tests.jl")
-    testfile("inspiral_tests.jl")
-    testfile("nested_tests.jl")
-    testfile("ball_inspiral_tests.jl")
-    testfile("prescribed_tests.jl")
-    testfile("dynamic_tests.jl")
-    testfile("diagnostics_tests.jl")
-    testfile("device_tests.jl")
-    testfile("mpi_tests.jl")
+if isempty(NAMED)
+    # The suite: this process starts the others and waits for them.
+    const FILES = let files = filter(f -> f.spawns ? !("--plain" in OPTIONS) :
+                                          !("--subprocesses" in OPTIONS),
+                                     tier_files(TEST_FILES))
+        SHARD === nothing ? files :
+        [shard_files(filter(f -> !f.spawns, files), SHARD); filter(f -> f.spawns, files)]
+    end
+    const PLAN = suite_plan(FILES; spawning_cores=SPAWNING_CORES,
+                            group_seconds=GROUP_SECONDS)
+    const NPROCESSES = suite_processes(PLAN)
+    @info "Running the $TIER tier of the tests in $(length(PLAN.groups)) process(es) " *
+          "of $(PLAN.threads) thread(s), on a budget of $(PLAN.budget) cores"
+    try
+        with_test_lock() do
+            @testset "TreeWaveOLDG.jl" begin
+                @testset "Every test file is in a tier" begin
+                    # A file that `TEST_FILES` does not name runs in no tier,
+                    # and nothing else would notice.
+                    @test isempty(unlisted_test_files(TEST_FILES, @__DIR__))
+                end
+                run_suite(PLAN, @__FILE__)
+            end
+        end
+        PASSED[] = true
+    finally
+        report_left_out(; files=left_out_files(TEST_FILES))
+        println("\nAt most $NPROCESSES test process(es) at a time.")
+        report_outcome("TreeWaveOLDG", PASSED[], time() - START)
+    end
+else
+    foreach(f -> include(joinpath(@__DIR__, f)), TEST_HELPERS)
+
+    const SELECTED = selected_test_files(TEST_FILES, NAMED)
+    @info "Running $(length(SELECTED)) test file(s) in the $TIER tier on " *
+          "$(Threads.nthreads()) thread(s)"
+
+    try
+        with_test_lock() do
+            @testset verbose = VERBOSE "TreeWaveOLDG.jl" begin
+                for file in SELECTED
+                    timed(file) do
+                        include(joinpath(@__DIR__, "$file.jl"))
+                    end
+                end
+            end
+        end
+        PASSED[] = true
+    finally
+        report_times()
+        report_left_out()
+        report_outcome("TreeWaveOLDG", PASSED[], time() - START)
+    end
 end

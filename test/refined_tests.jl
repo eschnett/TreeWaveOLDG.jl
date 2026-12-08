@@ -6,46 +6,15 @@
 # is exact on the polynomials its elements hold. A coarse ghost that is
 # not the adjoint of the fine one breaks the first, and a ghost from the
 # wrong side or the wrong nodes the second, and the convergence of a
-# smooth mode hides both well. `test/reference.jl`'s global arrays are
-# uniform-only, so the references here are inner products under the
-# quadrature, with each block's weights scaled by its own spacing.
+# smooth mode hides both well. `test/helpers/reference.jl`'s global
+# arrays are uniform-only, so the references here are inner products under
+# the quadrature, with each block's weights scaled by its own spacing.
 
 using LinearAlgebra: norm
 using StaticArrays
 using IMEXRungeKutta: solve!
 
 const TWR = TreeWaveOLDG
-
-# A deterministic, irregular sequence, standing in for a random one: the
-# assertions follow from the setup and not from a draw.
-scrambled(n, s) = [sinpi(s + 0.7548776662 * i^2 + 0.5698402910 * i) for i in 1:n]
-
-# The owned part of the working array of a one-variable set, `(N…, block)`.
-owned(fs::FieldSet{T,D}) where {T,D} =
-    fs.work[ntuple(d -> (1:(fs.forest.N)) .+ fs.G[d], D)..., 1, :]
-
-# The quadrature weight of every owned node, `(N…, block)`, from the
-# element's weights and each block's own spacing.
-function node_weights(fs::FieldSet{T,D}, el::Element{T,P1}) where {T,D,P1}
-    N = fs.forest.N
-    w = zeros(T, ntuple(_ -> N, D)..., nblocks(fs))
-    for b in 1:nblocks(fs)
-        h = spacing(T, fs.forest, blockkey(fs, b))
-        for I in CartesianIndices(ntuple(_ -> N, D))
-            w[I, b] = prod(d -> h * P1 / 2 * el.weights[(I[d] - 1) % P1 + 1], 1:D)
-        end
-    end
-    return w
-end
-
-# A state vector of `p` with `a` in variable 1 and `c` in variable 2.
-function state_of(p::WaveProblem{T,D}, a, c=zero(a)) where {T,D}
-    s = statevector(p.fs)
-    sa = statearray(s, p.fs)
-    selectdim(sa, D + 1, 1) .= a
-    selectdim(sa, D + 1, 2) .= c
-    return s
-end
 
 # `D_d a` for every `d`, as the gradient pass computes it: `a` is
 # exchanged as `u` is, even under a mirror.
@@ -88,7 +57,9 @@ end
     # first even and the second odd). Any other coarse ghost, a weight on
     # the wrong level, or a ghost from the wrong side leaves a residual of
     # the size of the terms.
-    for (D, P) in ((1, 3), (2, 2), (2, 3), (3, 2)), reflecting in (false, true)
+    cases = ((1, 3), (2, 2), (2, 3), (3, 2))
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P, reflecting = $reflecting" for (D, P) in cases,
+                                                                                  reflecting in (false, true)
         forest = refined_forest(D, P; reflecting=reflecting)
         @test maxlevel(forest) == 1
         el = Element(Float64, P)
@@ -115,8 +86,11 @@ end
     # rate `Π ∂ₜv`, since `Π` is self-adjoint in the same inner product.
     # A coupling across a coarse-fine face that is not summation by
     # parts leaves a rate of the size of its terms.
-    for (D, P, reflecting) in ((1, 3, false), (2, 2, false), (2, 3, true), (3, 2, false)),
-        truncate in (true, false)
+    cases = [(D, P, reflecting, truncate)
+             for (D, P, reflecting) in ((1, 3, false), (2, 2, false), (2, 3, true), (3, 2, false))
+             for truncate in (true, false)]
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P, reflecting = $reflecting, truncate = $truncate" for (D, P, reflecting, truncate) in
+                                                                                                        cases
 
         forest = refined_forest(D, P; reflecting=reflecting)
         el = Element(Float64, P)
@@ -342,7 +316,7 @@ end
     # coarse three quarters (in 2D) set it. In 1D the L∞ error there is
     # bracketed too; in 2D it is not asserted, since the coarse ghost's
     # degree loss shows in it (**(open)** in `CODE.md`).
-    for D in (1, 2), P in 2:4
+    @tier_each dim_tier(D) @testset "$(D)D, P = $P" for D in (1, 2), P in 2:4
         c, f = standing_errors(D, P; roots=4), standing_errors(D, P; roots=8)
         m4 = standing_errors(D, P; roots=4, refined=true)
         m8 = standing_errors(D, P; roots=8, refined=true)
