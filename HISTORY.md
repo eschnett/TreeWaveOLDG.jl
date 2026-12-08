@@ -2317,6 +2317,16 @@ patches.
   three orbits are Symmetry's. The order `v⁴` improves the flux balance
   by `2·10⁻⁴` and leaves `ḋ` where it was. M7 is done (`CODE.md`, "The
   orbits" under "Measured results").
+- 2026-12-06: the whole suite at 9a2caf0 passed on Symmetry three ways in
+  one job (`jobs/suite.toml`, job 628893), 10771 tests each, in 78, 43 and
+  80 minutes, against 56, 27 and 60 before M7; pull request #31's CI
+  passed.
+- 2026-12-08: `main` had taken TreeAMR's test tiers (pull request #30),
+  and the owner asked for the branch to be rebased onto it. The rebase
+  drops the merge of 2026-12-03, so the commits the studies name
+  (`twoldg-32406b4`, `twoldg-f5ec52f`, `twoldg-9a2caf0`) are no longer
+  on the branch; their snapshots hold the sources. M7's new testsets take
+  a few seconds and stay in the quick tier.
 
 ### What the plan said of its finished milestones
 
