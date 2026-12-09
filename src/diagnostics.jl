@@ -1,9 +1,9 @@
 # The binary's diagnostics (INSPIRAL.md, "Diagnostics"; INSPIRAL-PLAN.md,
-# M6b): its orbit from the particles' positions and velocities, its
-# energy and centre of mass, the leading-order inspiral, and the
-# eccentricity from the separation's oscillation. The flux through
-# spheres is the extraction's (`sphere_flux`). See "Diagnostics" in
-# `CODE.md`.
+# M6b and M7): its orbit from the particles' positions and velocities,
+# its energy and centre of mass, the inspiral of a circular orbit at the
+# leading order and to all orders in `v`, and the eccentricity from the
+# separation's oscillation. The flux through spheres is the extraction's
+# (`sphere_flux`). See "Diagnostics" in `CODE.md`.
 
 """
     binding_constant(models, interaction)
@@ -125,11 +125,118 @@ end
 The leading-order rate of the separation of a circular orbit of
 separation `d`, `ḋ = -Δq² K/(6π d²)` with `Δq = Q₁/M₁ - Q₂/M₂`, from the
 dipole power `|d̈|²/12π` and the Newtonian orbital energy `-K/2d`
-(INSPIRAL.md, "Diagnostics"); correct to `O(v²)`.
+(INSPIRAL.md, "Diagnostics"); correct to `O(v²)`, which at `v = 0.2` is
+several percent ([`circular_orbit`](@ref) has all orders in `v`).
 """
 function dipole_ddot(models::NTuple{2,ParticleModel}, interaction, d)
     Δq = models[1].Q / models[1].M - models[2].Q / models[2].M
     return -Δq^2 * binding_constant(models, interaction) / (6π * d^2)
+end
+
+"""
+    circular_flux(Q₁, Q₂, Ω, v)
+
+The flux of two charges `Q₁` and `Q₂` at the ends of a diameter of a
+circle, each at speed `v`, the pair turning rigidly at `Ω`, to all orders
+in `v`: the sum over harmonics
+
+    F = Ω²/(4πγ²) Σ_{m≥1} m² (Q₁ + (-1)^m Q₂)² I_m(v),
+    I_m(v) = ∫₀^π J_m(mv sin θ)² sin θ dθ = Σ_k c_{mk} v^{2m+2k},
+    c_{mk} = 2(-1)^k m^{2m+2k} / (k! (2m+k)! (2m+2k+1)),
+
+derived and checked in `derivations/inspiral.wl`. One charge alone
+radiates `γ⁴Q²a²/12π`, two opposite ones `1 - 6v²/5 + 281v⁴/35 - …` of
+the point dipole's `|d̈|²/12π`. The harmonic `m` falls like
+`(e²v²/4)^m`, and the series' terms do not grow while `mv² < 2`, so it
+is summed to the type's precision and refuses `v > 1/3`.
+"""
+function circular_flux(Q1, Q2, Ω, v)
+    T = float(promote_type(typeof(Q1), typeof(Q2), typeof(Ω), typeof(v)))
+    0 <= v <= T(1) / 3 || throw(ArgumentError(
+        "the harmonics' series is summed for 0 ≤ v ≤ 1/3, got v = $v"))
+    x = T(v)^2
+    total = zero(T)
+    m = 1
+    while true
+        # c_{m0} x^m = 2 (m²x)^m / ((2m)! (2m + 1)), then each next k by
+        # the ratio c_{m,k+1}/c_{mk} x.
+        lead = T(2) / (2m + 1)
+        for j in 1:m
+            lead *= m^2 * x / ((2j - 1) * (2j))
+        end
+        term, Im = lead, lead
+        k = 0
+        while abs(term) > eps(T) * abs(Im)
+            term *= -m^2 * x * (2m + 2k + 1) / ((k + 1) * (2m + k + 1) * (2m + 2k + 3))
+            Im += term
+            k += 1
+        end
+        total += m^2 * (Q1 + (-1)^m * Q2)^2 * Im
+        m >= 2 && m^2 * lead * (abs(Q1) + abs(Q2))^2 <= eps(T) * abs(total) && break
+        m += 1
+    end
+    return T(Ω)^2 / (4 * T(π)) * (1 - x) * total
+end
+
+"""
+    circular_orbit(models, interaction, d)
+
+The circular orbit of two particles of `models`, of equal masses, at
+separation `d` under `interaction`, to all orders in `v`, as a named
+tuple: each particle's speed `v`, the orbital frequency `omega = 2v/d`
+and its slope `domega = dΩ/dd` along the circular orbits, the radial
+frequency `omega_r` at which an eccentric orbit's separation oscillates,
+the orbital `energy` of [`orbit_diagnostics`](@ref), the `flux` of
+[`circular_flux`](@ref), and the inspiral's rate `ddot = -flux/(dE/dd)`.
+An inspiral along the circular orbits has `Ω̇ = domega · ddot`.
+
+The orbits are those of the Lagrangian whose energy `orbit_diagnostics`
+gives with the accelerations, `-Σ M/γ + K/d - (Q₁Q₂/4πd) V + κL₄`:
+exact in the kinetic terms and Newton's force, to `O(κv⁴)` in the scalar
+interaction, `κ = Q₁Q₂/4π`, with `L₄` the order `v⁴` of
+[`interaction_energy4`](@ref), `11d³Ω⁴/128` on a circle. On them
+`d = (K + 3κv²/2 - 33κv⁴/8)/(2Mγv²)` and `E = 2M(1/γ - 1)`, whose
+`dE/dd` follows, the closed forms of `derivations/inspiral.wl` (generated
+into `particle_forms.jl`); the order `v⁴` moves the rate by
+`(33/8)(κ/K)v⁴`, about `3·10⁻⁵` for the first run's binary. The radial
+frequency is the Lagrangian's to `O(κv²)`,
+`(Ω_r/Ω)² = (1 - v²)(2K + 3κv²)²/((2K - κv²)(2K - 3κv² + 6κv⁴))`; the
+order `v⁴` moves it by about `10⁻⁵`. Left out of the rate is the
+adiabatic `(ḋ/d)/Ω`, about `2·10⁻⁴` ("Diagnostics" in `CODE.md`). At
+`v = 0.2` the rate is 0.9446 of [`dipole_ddot`](@ref)'s.
+"""
+function circular_orbit(models::NTuple{2,ParticleModel}, interaction, d)
+    models[1].M == models[2].M || throw(ArgumentError(
+        "the circular orbit is derived for equal masses, got " *
+        "$(models[1].M) and $(models[2].M)"))
+    T = float(promote_type(typeof(models[1].M), typeof(d)))
+    M = T(models[1].M)
+    K = T(binding_constant(models, interaction))
+    κ = T(models[1].Q * models[2].Q) / (4 * T(π))
+    d = T(d)
+    (K > 0 && d > 0) || throw(ArgumentError(
+        "no circular orbit for binding constant $K at separation $d"))
+    # d(x) falls with x = v², with dd/dx = (dE/dx)/(dE/dd) = -M/(s dE/dd);
+    # Newton from the Newtonian x = K/2Md.
+    x = min(K / (2M * d), T(1) / 10)
+    for _ in 1:100
+        s = sqrt(1 - x)
+        f = _circular_separation(M, K, κ, x, s) - d
+        Δ = f * s * _circular_energy_slope(M, K, κ, x, s) / M
+        x = clamp(x + Δ, x / 2, (1 + x) / 2)
+        abs(Δ) <= 4 * eps(T) * x && break
+    end
+    s = sqrt(1 - x)
+    abs(_circular_separation(M, K, κ, x, s) - d) <= 16 * eps(T) * d || throw(ArgumentError(
+        "no circular orbit found at separation $d for binding constant $K"))
+    v = sqrt(x)
+    omega = 2v / d
+    flux = circular_flux(models[1].Q, models[2].Q, omega, v)
+    slope = _circular_energy_slope(M, K, κ, x, s)
+    # Ω = 2v/d, dv/dd = (dx/dd)/2v with dx/dd = -s (dE/dd)/M.
+    domega = 2 * (-d * s * slope / (2M * v) - v) / d^2
+    return (; v, omega, domega, omega_r=omega * sqrt(_radial_ratio2(M, K, κ, x, s)),
+            energy=2M * (s - 1), flux, ddot=-flux / slope)
 end
 
 """
@@ -142,6 +249,12 @@ about it, gives `e = √(A² + B²)/c₀` at the fit's start. Returns
 `(; e, amplitude, trend)`, the trend `(c₀, c₁, c₂)`. The samples should
 cover two orbits or more, or the oscillation and the trend's curvature
 cannot be told apart.
+
+`omega` is the radial frequency, `circular_orbit(…).omega_r`, not the
+orbital one: the separation oscillates at `Ω_r`, about `Ω/γ`, and a fit
+at `Ω` misreads the trend. Fitted at `Ω` over the orbit after the
+hand-over, M6b's binary gave a rate 1.5 % low ("Diagnostics" in
+`CODE.md`).
 """
 function eccentricity_fit(t::AbstractVector, d::AbstractVector, omega::Real)
     length(t) == length(d) || throw(DimensionMismatch(

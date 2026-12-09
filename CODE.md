@@ -63,7 +63,12 @@ them form `INSPIRAL.md`'s first binary in that ball, held by a Newtonian
 force and started from the retarded field of an assumed past; its
 diagnostics and the flux through spheres, which matches the retarded
 field's at second order, are M6b's ([Initial data](#initial-data),
-[Diagnostics](#diagnostics)). The
+[Diagnostics](#diagnostics)). From a past that already inspirals, the
+binary runs five orbits in a ball of `R1 = 100` with an eccentricity of
+`10⁻⁵`, its `ḋ` that of the circular orbits to all orders in `v` to
+`2·10⁻⁴`, the flux through spheres at 4 to 8 balancing its energy's
+loss to `3·10⁻⁴` at `d/8`, and its phase converging faster than second order
+(M7; [The orbits](#the-orbits)). The
 thirteen-patch ball
 adds six exactly radial shells outside a middle sphere, where `√g`
 factorizes and the truncation is a radial projection times an angular
@@ -165,6 +170,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [The flux](#the-flux)
   - [The binary](#the-binary)
   - [The breathing instability](#the-breathing-instability)
+  - [The orbits](#the-orbits)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -2013,9 +2019,11 @@ tolerance and `ℓ = 10⁻³` rule out `Float32` for it.
 The closed forms are derived in the Wolfram Language and generated into
 Julia:
 
-- `derivations/profile.wl`, `nearfield.wl`, `selfforce.wl` and
-  `labslice.wl` derive the profile's potentials, the near field and its
-  self-force, and the `t′²` term and the lab slice of orders 1–3, and assert
+- `derivations/profile.wl`, `nearfield.wl`, `selfforce.wl`,
+  `labslice.wl` and `inspiral.wl` derive the profile's potentials, the
+  near field and its self-force, the `t′²` term and the lab slice of
+  orders 1–3, and the circular binary's orbits, flux and radial frequency
+  ([Diagnostics](#diagnostics)), and assert
   every identity they rely on, so that a wrong derivation stops the
   script (`check` in `derivations/common.wl` exits with status 1).
 - `derivations/generate.wl` writes `src/particle_forms.jl`, which is not
@@ -3110,8 +3118,9 @@ the discretization error, about `2·10⁻⁶` in the finest cube, the one at
 outer faces' error from the non-periodic data, at 1.5 times the speed of
 light, reaches the window's edge at about `t ≈ 40`, which covers M4's
 circle (`t ≈ 5` and a time to measure over) several times. M7's five
-orbits, `t ≈ 90`, need more: `INSPIRAL-PLAN.md` estimates seven levels,
-which is M7's to settle.
+orbits, `t ≈ 90`, would need seven levels; M7 runs them in the
+seven-patch ball instead, with the sphere at `R1 = 100`
+(`INSPIRAL-PLAN.md`'s M7).
 
 **The estimate.** The finest cube holds the source's ball and every
 particle's support, with a margin: for a window of `R₂ = 2.5` about a
@@ -3230,9 +3239,9 @@ retarded start's, which makes the force scatter by `1.5·10⁻² F_RR`
 (*far data that are the field* in [Particles in the
 ball](#particles-in-the-ball-1) under "Measured results"). Prescribed
 paths take the retarded field to the sphere. The inspiral, whose past
-path is not known, takes uniform motion's field or the retarded field
-of an assumed past; which is M7's choice (`INSPIRAL-PLAN.md`, "Left to
-settle later"). `ball_norm` and `ball_mean` place
+path is not known, takes the retarded field of an assumed past (M6b,
+[Initial data](#initial-data)), and so does M7. `ball_norm` and
+`ball_mean` place
 each node at its physical position, the patch from the fold's block
 tag, and weight it by `√g` from the problem's coefficient set, as
 `wave_norm` does; on a brick they are unchanged. `ball_mean` is the
@@ -3722,8 +3731,9 @@ movie](#the-movie-1) in "Measured results".
 
 `INSPIRAL.md`'s binary of "Parameters for a first run", as far as
 `INSPIRAL-PLAN.md`'s M6b takes it: the orbit, the force that holds it,
-the data, and the hand-over from the orbit to the forces. The warm-up and
-the release of "Initial data", steps 3 and 4, are M7's.
+the data, and the hand-over from the orbit to the forces; and M7's past
+that already inspirals, which replaces the warm-up and the release of
+"Initial data", steps 3 and 4 (`HISTORY.md`, "Settled later").
 
 **The binding force.** `NewtonianForce(G)`
 ([`src/predictor.jl`](src/predictor.jl)) is the instantaneous attraction
@@ -3763,6 +3773,34 @@ start-up is no numerical junk: the plan's "released at once with no
 warm-up" on M3b's boxes is replaced by the ball and this past (owner,
 2026-11-20). What the hand-over leaves is a small eccentricity, `2·10⁻⁴`
 ([The binary](#the-binary) under "Measured results").
+
+**A past that already inspirals** (M7). That eccentricity is the
+circle's: the force takes over from a motion without the inspiral's
+radial velocity. `newtonian_binary(…; inspiral = true)` keeps the circle's
+`G`, positions and `Ω` at `t = 0` and gives the past the inspiral's
+rates, the separation falling at `circular_orbit`'s `ḋ` and `Ω` rising at
+`Ω̇ = (dΩ/dd) ḋ` along the circular orbits ([Diagnostics](#diagnostics)):
+`INSPIRAL.md`'s step 4, the radial velocity from energy balance, put into
+the past instead of into a release, and its warm-up in segments not
+needed. The path is `inspiral_circular_motion`
+([`src/prescribed.jl`](src/prescribed.jl)): the inspiral
+`r = r₀ + ṙ₀σ`, `φ = φ₀ + Ω₀σ + Ω̇₀σ²/2` read at the warped time
+`σ = −T − Δ/2 + Δ I((t + T + Δ)/Δ)`, which is `t` from `−T` on, constant
+before `−T − Δ` and has `σ̇ = S_n` between. So M8f's spin-up is kept,
+the radial speed ramped in with the angular one, and the joints are as
+smooth as M8f's: `a` through `a⁽ⁿ⁻¹⁾` continuous, `a⁽ⁿ⁾` jumping, with
+`n = 4` at `a⃜`. With no inspiral it is `ramped_circular_motion`'s path
+to rounding. The inspiral is linear in `σ`: its second derivatives,
+`d̈ ≈ 10⁻⁸`, would change the release's eccentricity by about `10⁻⁷`.
+In the Lagrangian's orbit with the measured energy loss (Wolfram,
+2026-11-29), released at `d = 1` with `circular_orbit`'s `ḋ` the
+eccentricity is `9·10⁻⁸`, against `2.1·10⁻⁴` released from the circle.
+What remains is the gap between the circle's `Ω`, which the predictor's
+boosted static field sets, and the Lagrangian's, `1.9·10⁻⁵` at
+`v = 0.2`, most of it the order `v⁴` that the predictor lacks
+([Diagnostics](#diagnostics)); M7's runs leave an eccentricity of
+`1.0·10⁻⁵` ([The orbits](#the-orbits) under "Measured results").
+`bin/binary.jl` takes it with `--inspiral`.
 
 **The run.** [`bin/binary.jl`](bin/binary.jl) runs it in the seven-patch
 ball with `bin/prescribed.jl`'s `--ball` layout: three nested cubes, the
@@ -3826,11 +3864,74 @@ not counted, and the remainder's force is not in `K`.
 `|d̈|²/12π` and the Newtonian energy `−K/2d`, correct to `O(v²)`:
 `−8.66·10⁻⁵` for the binary of [Initial data](#initial-data).
 
+**All orders in `v`.** At `v = 0.2` the `O(v²)` is several percent, and
+the series in `v²` converges slowly: the rate over the leading order is
+`1 − 17v²/10 + (302/35 + 39κ/8K)v⁴ − …`, so that the next order alone
+misses by 1.3 %. `circular_orbit(models, interaction, d)` sums it,
+from [`derivations/inspiral.wl`](derivations/inspiral.wl):
+
+- **The flux,** `circular_flux(Q₁, Q₂, Ω, v)`, is exact for a pair
+  turning rigidly. The far field of a scalar charge on a circle has the
+  harmonic `m` of amplitude `Q J_m(mv sin θ)/4πγR`, the retarded time's
+  Jacobian cancelling the Liénard–Wiechert denominator, and the second
+  charge, half an orbit behind, adds `(−1)^m`. So
+  `F = Ω²/(4πγ²) Σ m² (Q₁ + (−1)^m Q₂)² I_m(v)`, with
+  `I_m = ∫₀^π J_m(mv sin θ)² sin θ dθ = (1/mv)∫₀^{2mv} J_{2m}` a power
+  series in `v²` whose coefficients are closed forms. One charge gives
+  `γ⁴Q²a²/12π`, as the retarded field does ([The flux](#the-flux)); two
+  opposite ones give `1 − 6v²/5 + 281v⁴/35 − …` of the point dipole's,
+  `0.96396` at `v = 0.2`. The harmonic `m` falls like `(e²v²/4)^m`, and
+  the series is summed to the type's precision for `v ≤ 1/3`.
+- **The circular orbits** are those of the Lagrangian whose energy
+  `orbit_diagnostics` gives, `−Σ M/γ + K/d − (κ/d) V + κL₄`,
+  `κ = Q₁Q₂/4π`, exact in the kinetic terms and Newton's force and to
+  `O(κv⁴)` in the scalar interaction; `L₄` is `interaction_energy4`'s
+  Lagrangian, `11d³Ω⁴/128` on a circle. For equal masses, with `x = v²`:
+  `d = (K + 3κx/2 − 33κx²/8)/(2Mγx)`, `E = 2M(1/γ − 1)`, and
+  `dE/dd = 32M²x²/(16K − 8Kx + 78κx² − 99κx³)`; then
+  `ḋ = −F/(dE/dd)`. The forms are generated into `particle_forms.jl`.
+  The order `v⁴` moves the rate by `(33/8)(κ/K)v⁴`, `3·10⁻⁵` of it for
+  the first run's binary; until 2026-12-03 the Lagrangian stopped at
+  `O(κv²)`, as the logged energy did.
+- **What it leaves out:** the scalar interaction's `κv⁶` terms, not
+  derived, and the adiabatic `(ḋ/d)/Ω`, about `2·10⁻⁴`; the
+  conservative self-force and the particle's finite size enter below
+  that. The radial frequency below is the `O(κv²)` Lagrangian's, which
+  the order `v⁴` moves by about `10⁻⁵`. `newtonian_binary`'s circle,
+  held by the predictor's boosted static field rather than the
+  Lagrangian, has no order `v⁴`, and its speed differs from the
+  Lagrangian's by `1.9·10⁻⁵` at `v = 0.2`, `(33/32)(|κ|/Md)v²` of it from
+  that order.
+
+At M6b's binary, `d = 0.9988` and `G = 0.08204`, it gives
+`v = 0.20008`, a flux of `3.2862·10⁻⁶` against the grid's `3.285·10⁻⁶`
+through the sphere and the orbit's loss of `3.288·10⁻⁶` per unit time
+([The binary](#the-binary) under "Measured results"), and
+`ḋ = −8.2023·10⁻⁵`, 0.9446 of the leading order.
+
+**The radial frequency.** An eccentric orbit's separation oscillates at
+`Ω_r`, not `Ω`: about a circular orbit at fixed angular momentum the
+Lagrangian to `O(κv²)` gives
+`(Ω_r/Ω)² = (1 − x)(2K + 3κx)²/((2K − κx)(2K − 3κx + 6κx²))`, `Ω/γ`
+without the scalar interaction, the relativistic periastron advance.
+At `v = 0.2` it is 2.1 % below `Ω`. `circular_orbit` gives it as
+`omega_r`, and `bin/binary.jl` records it at `t = 0` beside the rate
+(`Omega_r`, `ddotc`).
+
 **The eccentricity.** `eccentricity_fit(t, d, ω)` fits
 `d = c₀ + c₁t + c₂t² + A cos ωt + B sin ωt` by least squares and gives
 `e = √(A² + B²)/c₀`; over less than two orbits the trend's curvature and
 the oscillation cannot be told apart, and a fit over one orbit drops
-`c₂`, as the binary's below does.
+`c₂`, as the binary's below does. `ω` is the radial frequency. At the
+orbital one the misfit oscillation leaks into the trend: M6b's fits at
+`ω = 0.4006` over the orbit after the hand-over read `ḋ` 1.5 % low, the
+0.931 of the leading order in [The binary](#the-binary) against the
+formula's 0.9446. The Lagrangian's orbit with an energy loss at the
+measured flux, ramped in over one orbit with `n₂ = 4` as the hand-over
+is, fitted the same way, gives `−8.078·10⁻⁵`, beside M6b's
+`−8.0845·10⁻⁵`; fitted at `Ω_r` it gives the formula's rate to
+`2.5·10⁻⁴`, and at `Ω` over five orbits it is still 0.6 % low (Wolfram,
+2026-11-29).
 
 **The flux** `F(R) = −∮ Π ∂_rΦ dA` through spheres about a centre.
 `SphereExtraction(…; gradient = true)` keeps, beside the reading's
@@ -3978,8 +4079,9 @@ step is the field's right-hand side and the source.
   `PlaneExtraction` and `plane_values`, the field on a grid in a plane
   ([The movie](#the-movie)).
 - `derivations/`: the Wolfram Language derivations (`profile.wl`,
-  `nearfield.wl`, `selfforce.wl`, and `labslice.wl`, the `t′²` term of
-  `Φ_C` and M5's lab slice), each runnable alone with
+  `nearfield.wl`, `selfforce.wl`, `labslice.wl`, the `t′²` term of
+  `Φ_C` and M5's lab slice, and `inspiral.wl`, the circular binary's
+  rate to all orders in `v`), each runnable alone with
   `wolframscript -file` and asserting its identities, the generator
   `generate.wl`, and `common.wl`, which they load.
 - `bin/visualize2d.jl`, `bin/visualize_annulus.jl`, `bin/Project.toml`:
@@ -4063,7 +4165,18 @@ step is the field's right-hand side and the source.
   bias-corrected `ä` (the breathing instability's "The corrected
   `ä`"); `--window` sets the window's radii;
   `jobs/ringing.jl` runs the circle at lower speeds, with a wider finest
-  cube and with a wider window.
+  cube and with a wider window. `--inspiral` starts it from the past
+  that already inspirals ([Initial data](#initial-data)), as
+  `jobs/orbits.jl`, `orbits_h6.jl` and `orbits_past.jl` run M7's `d/4`
+  and `d/6` and the past's circle, and `jobs/orbits_mpi.jl` its `d/8` on
+  four nodes, to `t = 96.5` in the ball of `R1 = 100`, on Symmetry or
+  Trillium.
+- `bin/orbits.jl`: `HDIV=ROWS:FLUX` triples of `bin/binary.jl` runs, per
+  radial period after the hand-over the rows' `ḋ` against
+  `circular_orbit`'s, the orbital energy's loss against the flux through
+  each sphere shifted back by its radius, the eccentricity fitted at
+  `Ω_r`, and with three runs the phase's differences and order
+  ([Diagnostics](#diagnostics)).
 - `bin/flux.jl`: without files, the retarded flux of a charge on a
   circle against the dipole power at several speeds; with
   `HDIV=FILE` pairs of `--flux` files, the flux's mean over whole orbits
@@ -4612,9 +4725,17 @@ which took the workload past half an hour on GitHub's macOS runner.
 - `diagnostics_tests.jl`: on `newtonian_binary`'s circle the orbit's
   separation, frequency, phase, centre of mass and momentum are the
   circle's, and its energy `−K/2d` to `O(v²)`; `dipole_ddot` is the first
-  run's `−8.5·10⁻⁵` and zero for equal charges over mass; and the
-  eccentricity fit recovers an oscillation's amplitude about a falling,
-  curving trend. Seconds.
+  run's `−8.5·10⁻⁵` and zero for equal charges over mass;
+  `circular_flux` gives one charge's `γ⁴Q²a²/12π` to rounding, in
+  `BigFloat` to `10⁻⁷⁰`, and two opposite charges' `0.96396…` of the
+  dipole's at `v = 0.2`; `circular_orbit` gives M6b's binary's speed,
+  flux and rate as Wolfram does from the Bessel integrals, follows the
+  rate's series in `v` at small `v`, has `Ω_r = Ω/γ` but for the scalar
+  interaction's first order, and finds `newtonian_binary`'s circle and
+  its energy; `newtonian_binary(…; inspiral = true)` keeps the circle's
+  `G` and starts at `circular_orbit`'s `ḋ` and `(dΩ/dd) ḋ`; and the
+  eccentricity fit recovers an oscillation's
+  amplitude about a falling, curving trend. Seconds.
 - `prescribed_tests.jl`: the circle's and hyperbolic motion's `v`, `a`,
   `ȧ`, `ä`, `a⃛` and `a⃜` are the dual-number derivatives of their
   positions; along the exact circle at `v = 0.2` the order-3 source is
@@ -4656,7 +4777,13 @@ which took the workload past half an hour on GitHub's macOS runner.
   is the circle's where the retarded time is after `−T`, the charge at
   rest's before `−T − Δ`, and between solves the wave equation; two
   charges on one circle are `ramped_circular_motion`'s at phase 0 and
-  `π` bit for bit, half an orbit apart, and `isbits`; and on a small
+  `π` bit for bit, half an orbit apart, and `isbits`; the inspiralling
+  circle's jets are its positions' derivatives at rest, in the spin-up
+  and after it to `10⁻⁶⁰`, its joints continuous through `z⁽ⁿ⁺¹⁾` with
+  `a⁽ⁿ⁾` jumping by the warped time's step times the speed there, for
+  `n = 2, 4`, from `−T` on its radius and angular velocity are
+  `r₀ + ṙt` and `Ω₀ + Ω̇t`, without an inspiral it is the ramped circle
+  to rounding, and a pair of them is `isbits`; and on a small
   ball with two charges from their retarded field, the plane's total
   field and rate are that field away from the charges at `t = 0`, to an
   error that falls by more than 4 and 8 from `hₑ = 1/2` to `1/4`; and
@@ -7040,7 +7167,8 @@ the viewer made the `.mp4` there (job 615249).
 | `d` | 1.000 | 0.972 | 0.910 | 0.839 | 0.766 | 0.713 |
 
 From `t = 20`, `d³` falls at 0.933 of the leading order
-`3d²ḋ = −Δq²K/2π`, as M6b's 0.931 and the loss rates of [The breathing
+`3d²ḋ = −Δq²K/2π`, as M6b's 0.931 (which its fit at the orbital
+frequency read 1.5 % low, [Diagnostics](#diagnostics)) and the loss rates of [The breathing
 instability](#the-breathing-instability). The release's eccentricity
 shows as an oscillation of `ḋ` about its trend of `1.6·10⁻³` rms,
 `2.6·10⁻³` at most, an eccentricity of about 0.6 %. Newton's solve takes
@@ -7915,10 +8043,14 @@ hand-over, `t = 15.71` to `31.42`, and to `t = 32` for the drifts:
 `2·10⁻⁵`.
 
 - **The inspiral is at the leading order to `O(v²)`:** `ḋ` is 0.931 of
-  `dipole_ddot` at the orbit's mean separation (`−8.68·10⁻⁵`). The flux
+  `dipole_ddot` at the orbit's mean separation (`−8.68·10⁻⁵`). That is
+  the fit's, at the orbital frequency rather than the radial one, which
+  reads it 1.5 % low; to all orders in `v` the rate is 0.9446 of the
+  leading order ([Diagnostics](#diagnostics)). The flux
   of the two charges is 0.964 of the dipole power at `v = 0.2`
   ([Diagnostics](#diagnostics)), and the energy's relation to `d` has
-  `O(v²)` terms too; not taken further, the flux balance being M7's.
+  `O(v²)` terms too, which `circular_orbit` sums; the flux balance is
+  M7's.
 - **The energy and the flux:** the orbit loses `3.288·10⁻⁶` per unit
   time; the grid's flux through the sphere at 4, averaged from
   `t = 19.7` to 32, short of an orbit, is `3.285·10⁻⁶` at `d/4` and
@@ -8239,7 +8371,8 @@ The quarter ball the owner suggested (2026-11-20), the half-spaces
 `x ≥ 0` and `z ≥ 0` with a reflection and a half-turn, would cut the
 mesh by four and, with the second particle the first's image, halve the
 solve; it would need the transfer to fold across both faces
-**(proposed)**, for M7.
+**(proposed)**, should a run need `d/12` or finer, which M7's did not
+([The orbits](#the-orbits)).
 
 ### The breathing instability
 
@@ -8967,6 +9100,115 @@ wide window's runs at `d/4` agree with `d/2` to `5·10⁻⁴` in `ΔE/∫P`:
 **The cure is not chosen** **(open)**; see [Open
 questions](#open-questions).
 
+### The orbits
+
+M7's series (`INSPIRAL-PLAN.md`): `bin/binary.jl --inspiral`, the
+binary of [The binary](#the-binary) from the past that already inspirals
+([Initial data](#initial-data)), at `G = 0.082072`, `d₀ = 1`,
+`v = 0.2`, `q² = 0.005`, the force taking over over `t = 0` to 15.71,
+to `t = 96.5` in the ball of `R1 = 100`: three nested cubes at `w0 = 4`
+in the cube of `Lc = 16`, shells of radial width 1, data the retarded
+field out to `rx1 = 200`. `bin/orbits.jl` reads five radial periods
+`2π/Ω_r = 16.04` after the hand-over.
+
+- **On Trillium** (2026-12-03 and 04, study `twoldg-f5ec52f`, Julia
+  1.13.4, a whole node of 192 cores per rank), with the energy's order
+  `v⁴` in the rows: `d/4` (job 3012554, 12 353 steps in 8 h 55 min),
+  `d/6` (3012568, 18 529 steps in 18 h 55 min), the past's circle at
+  `d/4` (`--prescribed`, 3012573, 2 h), and `d/8` over MPI on four
+  nodes (3012577), cancelled at `t = 52.9` after 22 h 46 min.
+- **On Symmetry** (2026-11-29 to 12-03, study `twoldg-32406b4`, Julia
+  1.14.0-beta1, 64 threads per AMD node), before the energy had the
+  order `v⁴`: the same four runs, `d/8` to the end (jobs 620372, 621987
+  and 622714). Its rows here have the circle's value of the order,
+  `−(33/8)(κ/d)v⁴` with each row's `d` and `v`, added to the energy.
+
+**The two agree.** Through `t = 52.9`, the Trillium `d/8`'s rows, and
+over all five orbits those of `d/4` and `d/6`, give every number below
+the same as Symmetry's to the digits printed, `10⁻⁷` of the rate: the
+circle's value of the order `v⁴` is the logged one to that, and the
+two Julias and CPUs do not show. So `d/8` is Symmetry's, whose first two
+orbits Trillium repeated. A step took 2.6 s at `d/4` and 3.7 s at `d/6`
+on Trillium, against 4.7 and 7.3 on Symmetry.
+
+**`ḋ` matches `circular_orbit`'s.** Per radial period, the rows' mean
+`ḋ` over the mean of `circular_orbit`'s at the rows' `d`, less one, and
+the orbital energy's loss against the flux through the sphere at `R`
+over the same period shifted by `R`, less one; a flux reaches the end of
+the run only through the fourth period at `R = 12`:
+
+| orbit | `t` | `ḋ/ḋ_c − 1`, `d/4` | `d/6` | `d/8` | `F₄/Ė − 1`, `d/4` | `d/6` | `d/8` | `F₁₂/Ė − 1`, `d/4` | `d/6` | `d/8` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 15.7–31.7 | `1.7·10⁻⁴` | `−0.4·10⁻⁴` | `−0.9·10⁻⁴` | `0.6·10⁻⁴` | `1.2·10⁻⁴` | `1.3·10⁻⁴` | `1.8·10⁻³` | `0.9·10⁻³` | `0.6·10⁻³` |
+| 2 | 31.7–47.8 | `0.7·10⁻⁴` | `−1.0·10⁻⁴` | `−0.8·10⁻⁴` | `1.8·10⁻⁴` | `2.2·10⁻⁴` | `1.7·10⁻⁴` | `2.0·10⁻³` | `1.0·10⁻³` | `0.6·10⁻³` |
+| 3 | 47.8–63.8 | `0.5·10⁻⁴` | `−1.8·10⁻⁴` | `−1.0·10⁻⁴` | `1.4·10⁻⁴` | `2.5·10⁻⁴` | `1.6·10⁻⁴` | `1.9·10⁻³` | `1.0·10⁻³` | `0.6·10⁻³` |
+| 4 | 63.8–79.9 | `−2·10⁻⁶` | `−1.2·10⁻⁴` | `−1.3·10⁻⁴` | `1.8·10⁻⁴` | `1.6·10⁻⁴` | `1.3·10⁻⁴` | `2.0·10⁻³` | `0.9·10⁻³` | `0.6·10⁻³` |
+| 5 | 79.9–95.9 | `1.7·10⁻⁴` | `−1.5·10⁻⁴` | `−1.7·10⁻⁴` | — | — | — | — | — | — |
+
+The spheres at 6 and 8 lie between those at 4 and 12: at `d/4` 4.4 to
+`5.7·10⁻⁴`, at `d/6` 2.7 to `4.5·10⁻⁴`, at `d/8` 2.2 to `2.9·10⁻⁴`.
+
+- **`ḋ`** is `circular_orbit`'s to `1.8·10⁻⁴` in every period at every
+  resolution; at `d/6` and `d/8` it is below by `1.2·10⁻⁴` and
+  `1.1·10⁻⁴` on average over the five, the two agreeing to `9·10⁻⁵`
+  per period. That is the size of the adiabatic `(ḋ/d)/Ω`, `2·10⁻⁴`,
+  which the formula leaves out ([Diagnostics](#diagnostics)); whether it
+  is that is not traced **(open)**.
+- **The flux balances the energy** to `10⁻³` per period at every
+  resolution through the spheres at 4, 6 and 8, at most `5.7·10⁻⁴` at
+  `d/4`; through the sphere at 12 at `d/6` (to `1.02·10⁻³`) and `d/8`,
+  not at `d/4`. There the residual falls as the flux's own error
+  against the retarded field does on M6b's circle, `2.5·10⁻³`,
+  `1.1·10⁻³` and `7.1·10⁻⁴` ([The flux](#the-flux)): the sphere at 12
+  lies on the cube's coarsest level, at four times the finest `hₑ`.
+  Extrapolated at second order from `d/6` and `d/8`, the four periods'
+  mean residual is `1.0·10⁻⁴` at 4, `1.7·10⁻⁴` at 6, `0.3·10⁻⁴` at 8
+  and `1.5·10⁻⁴` at 12, the flux above the loss; what it is, the
+  energy's `κv⁶` terms or the field's energy near the particles, is not
+  traced **(open)**.
+- **What the order `v⁴` did** (pull request #28): without it the
+  residual was `2.0·10⁻⁴` larger at every sphere, period and
+  resolution, at `d/8` 3.3 to `3.7·10⁻⁴` at 4 and 7.8 to `8.3·10⁻⁴` at
+  12, as `(99/8)(|κ|/Md)v²` predicts; `ḋ` against the formula moved by
+  `3·10⁻⁵`, the formula's own shift.
+- **The eccentricity** fitted at `Ω_r` from the hand-over on is
+  `1.03·10⁻⁵` at `d/4` and `1.00·10⁻⁵` at `d/6` and `d/8`, twenty times
+  below M6b's `1.95·10⁻⁴` from the circle. The Lagrangian's orbit
+  released with `circular_orbit`'s `ḋ` keeps `9·10⁻⁸`
+  ([Initial data](#initial-data)); the rest is of the size of the
+  predictor's circle's gap to the Lagrangian's at the order `v⁴`,
+  `1.9·10⁻⁵` in speed, not traced further. The fit's trend, whose
+  curvature it fits over all five periods, has `ḋ` at their start 1.9
+  to `3.8·10⁻⁴` below the formula's; the periods' means are the measure.
+
+**The phase converges faster than second order.** The largest
+difference of the unwrapped phase over each period between successive
+resolutions, and the order from the ratio at the period's end:
+
+| orbit | `d/4 − d/6` | `d/6 − d/8` | order |
+|---|---|---|---|
+| 1 | `5.9·10⁻⁶` | `1.9·10⁻⁷` | 8.3 |
+| 2 | `1.2·10⁻⁵` | `7.9·10⁻⁷` | 7.3 |
+| 3 | `2.1·10⁻⁵` | `1.1·10⁻⁶` | 9.3 |
+| 4 | `3.0·10⁻⁵` | `4.6·10⁻⁷` | — |
+| 5 | `4.1·10⁻⁵` | `7.3·10⁻⁷` | — |
+
+`d/4` drifts from `d/6` by about `10⁻⁵` rad per period, and `d/6` and
+`d/8` stay within `1.1·10⁻⁶` of each other, about `3·10⁻⁸` of the 32 rad
+the binary turns, without growing after the third period, so that from
+the fourth the ratio gives no order. "Expected accuracy" in `INSPIRAL.md`
+predicts second order with the near field's orders 1–3; `d/6` is
+already at a floor, whose source is not traced, and `d/12` is not
+needed. The quarter ball and the cheaper `LΠ` that M7 might have needed
+for it stay proposals ([Possible extensions](#possible-extensions)).
+
+**The past's circle** (`--prescribed`) runs the past's path beyond
+`t = 0`, its rates fixed at those of `d = 1`: its `ḋ` stays
+`−8.1862·10⁻⁵` while `circular_orbit`'s grows to `−8.303·10⁻⁵` by the
+fifth period, and its `Ω` grows linearly, so it leaves the circular
+orbits and its energy against its flux is no balance (1.1 % in the first
+period, 3.3 % in the fourth).
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine
@@ -9008,6 +9250,9 @@ TreeHydro's ([On a device](#on-a-device)).
   jumps across element faces, so that the dead band between the
   thresholds could be narrower (see the open question below).
 - The paper's modal filter (eq. 76), as a term in the right-hand side.
+  It would bring the sphere's under-resolved return from `(2R₁ − R₂)/2`
+  toward `2R₁ − R₂` at the cost of the energy's exact invariance; M7
+  runs without it, at `R1 = 100` (the owner, 2026-11-29).
 - A comparison with TreeWave's finite differences at equal cost: same
   number of points and same wall clock.
 - **(proposed)** A low-storage (2N) explicit Runge–Kutta method in
@@ -9038,14 +9283,16 @@ TreeHydro's ([On a device](#on-a-device)).
 - **(proposed)** The binary in a quarter ball, `x ≥ 0` and `z ≥ 0` with a
   reflection at `z = 0` and a half-turn at `x = 0` (the owner,
   2026-11-20): a quarter of the mesh and, with the second particle the
-  first's image, half the solve, if M7's runs need it. Every read of the
+  first's image, half the solve, should a run need `d/12` or finer,
+  which M7's did not ([The orbits](#the-orbits)). Every read of the
   transfer, which today looks for no images, would have to fold across
   both faces, and the ball's shells take the reflection too ([The
   binary](#the-binary) under "Measured results").
 - **(proposed)** A Laplacian of `Π_r` on the support's elements alone in
   the dynamic solve, in place of a whole `wave_rhs!` per stage ([The
   equations of motion](#the-equations-of-motion-1) under "Measured
-  results"); deferred to M7, where `d/12` and finer need it.
+  results"); deferred to M7, should it need `d/12` or finer, which it
+  did not ([The orbits](#the-orbits)).
 
 ## Open questions
 
@@ -9095,7 +9342,8 @@ TreeHydro's ([On a device](#on-a-device)).
   under "Measured results").
 - How to cure the dynamic binary's breathing instability above
   `q² ≈ 0.02`, which the movie's `q² = 0.2` needs ([The breathing
-  instability](#the-breathing-instability)). The loop runs through the
+  instability](#the-breathing-instability)); M7 runs at `q² = 0.005`
+  with the solved `ä` and needs none. The loop runs through the
   order-3 near field's `ä` term, which the solved `ä` writes into the
   source and the predictor's `a⃛` and `a⃜` do not follow. Candidates,
   none chosen **(proposed)**:
@@ -9159,3 +9407,10 @@ TreeHydro's ([On a device](#on-a-device)).
   it predicts. So with the standard window either reading costs less
   than `10⁻³`; what the loop model makes of the term is not known
   **(open)**.
+- What the `10⁻⁴` left in M7's orbits is ([The orbits](#the-orbits)):
+  `ḋ` at `d/6` and `d/8` is `1.1·10⁻⁴` below `circular_orbit`'s, the
+  size of the adiabatic term it leaves out, and the flux through the
+  spheres extrapolates to 0.3 to `1.7·10⁻⁴` above the orbital energy's
+  loss, which the energy's `κv⁶` terms or the field's energy near the
+  particles might be; neither is derived. And what sets the phase's
+  floor of `10⁻⁶` rad between `d/6` and `d/8`.

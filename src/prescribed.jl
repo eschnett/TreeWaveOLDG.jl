@@ -267,6 +267,74 @@ function ramped_circular_motion(centre, radius::Real, speed::Real; phase::Real=0
                                       T(depart), onset, Smoothstep{T}(n2)))
 end
 
+# A circle that already inspirals, with M8f's spun-up past
+# (INSPIRAL-PLAN.md's M7). Its radius and angle are those of the
+# inspiral, `r(σ) = r₀ + ṙ₀σ` and `φ(σ) = φ₀ + Ω₀σ + Ω̇₀σ²/2`, read at the
+# warped time `σ(t) = -T₀ - Δ/2 + Δ I((t + T₀ + Δ)/Δ)`, `I` the integral
+# of `S`: `σ = t` from `-T₀` on, constant before `-T₀ - Δ`, so that the
+# particle is at rest there, and in between `σ̇ = S`, which spins it up as
+# `RampedCircle` does and ramps its radial speed in with it.
+struct InspiralCircle{T}
+    circle::CirclePath{T}               # the centre, the plane, r₀, Ω₀, φ₀
+    ṙ::T
+    Ω̇::T
+    T₀::T
+    Δ::T
+    S::Smoothstep{T}
+end
+
+function (p::InspiralCircle)(t)
+    (; circle, ṙ, Ω̇, Δ) = p
+    # σ and its derivatives, σ⁽ᵏ⁾ = Δ^{1-k} S^{(k-1)}(x) for k ≥ 1.
+    σ = if t >= -p.T₀
+        (t, one(t), zero(t), zero(t), zero(t), zero(t), zero(t))
+    else
+        x = (t + p.T₀ + Δ) / Δ
+        (-p.T₀ - Δ / 2 + Δ * p.S(x, -1), p.S(x, 0), p.S(x, 1) / Δ, p.S(x, 2) / Δ^2,
+         p.S(x, 3) / Δ^3, p.S(x, 4) / Δ^4, p.S(x, 5) / Δ^5)
+    end
+    r = (circle.r + ṙ * σ[1], map(s -> ṙ * s, Base.tail(σ))...)
+    # φ = φ₀ + Ω₀σ + Ω̇₀σ²/2; (σ²)⁽ᵏ⁾ by Leibniz's rule.
+    σ² = leibniz(σ, σ)
+    φ = (circle.φ₀ + circle.Ω * σ[1] + Ω̇ * σ²[1] / 2,
+         ntuple(k -> circle.Ω * σ[k + 1] + Ω̇ * σ²[k + 1] / 2, Val(6))...)
+    w = leibniz(r, phase_jets(φ))
+    return (Trajectory(; z=circle.centre + inplane(circle, w[1]), v=inplane(circle, w[2]),
+                       a=inplane(circle, w[3]), ȧ=inplane(circle, w[4]),
+                       ä=inplane(circle, w[5]), a⃛=inplane(circle, w[6]),
+                       a⃜=inplane(circle, w[7])),)
+end
+
+"""
+    inspiral_circular_motion(centre, radius, speed; rdot, omegadot, phase = 0,
+                             normal = (0, 0, 1), past = Inf, ramp = 2π/Ω, n = 4)
+
+A circle that already inspirals: [`circular_motion`](@ref)'s at `t = 0`,
+radius `radius`, angular velocity `Ω = speed/radius` and angle `phase`,
+whose radius changes at `rdot` and angular velocity at `omegadot`,
+`r = radius + rdot t` and `φ = phase + Ωt + omegadot t²/2`
+(`INSPIRAL-PLAN.md`'s M7). Its past is
+[`ramped_circular_motion`](@ref)'s: spun up from rest over `ramp` and
+joined at `-past`, the radial speed ramped in with the angular one, so
+that the acceleration and its first `n - 1` derivatives are continuous at
+both joints and its `n`-th jumps. With `rdot = omegadot = 0` it is
+`ramped_circular_motion`'s path to rounding. The radius shrinks without
+end: the run must end long before it reaches zero.
+"""
+function inspiral_circular_motion(centre, radius::Real, speed::Real; rdot::Real,
+                                  omegadot::Real, phase::Real=0, normal=(0, 0, 1),
+                                  past::Real=Inf, ramp::Real=0, n::Integer=4)
+    circle = circular_motion(centre, radius, speed; phase, normal).path
+    T = typeof(circle.r)
+    past >= 0 || throw(ArgumentError("past must be at least 0, got $past"))
+    ramp = iszero(ramp) ? 2T(π) / circle.Ω : T(ramp)
+    ramp > 0 || throw(ArgumentError("ramp must be positive, got $ramp"))
+    abs(rdot) + speed < 1 || throw(ArgumentError(
+        "|rdot| + speed must be below 1, got $(abs(rdot) + speed)"))
+    return Prescribed(InspiralCircle{T}(circle, T(rdot), T(omegadot), T(past), ramp,
+                                        Smoothstep{T}(n)))
+end
+
 # Several one-particle paths as one path of as many particles, particle
 # `k` moving on `paths[k]`. A tuple of `isbits` paths, so a device kernel
 # takes it as it takes one.
@@ -278,19 +346,27 @@ end
 
 """
     binary_circular_motion(centre, radius, speed; phase = 0, normal = (0, 0, 1),
-                           past = Inf, ramp = 2π/Ω, n = 4)
+                           past = Inf, ramp = 2π/Ω, n = 4, rdot = 0, omegadot = 0)
 
 A [`Prescribed`](@ref) motion of two particles on one circle, half an
 orbit apart: particle 1 on [`ramped_circular_motion`](@ref)'s path at
 `phase`, particle 2 on the same at `phase + π`, both with the same past.
 The charges' dipoles cancel, so their radiation starts at `ℓ = 2`. It
-takes `ramped_circular_motion`'s refusals; there is no departure.
+takes `ramped_circular_motion`'s refusals; there is no departure. With
+`rdot` or `omegadot` not zero both are on
+[`inspiral_circular_motion`](@ref)'s circle that already inspirals
+instead, `rdot` being each particle's radial speed, half the
+separation's.
 """
 function binary_circular_motion(centre, radius::Real, speed::Real; phase::Real=0,
                                 normal=(0, 0, 1), past::Real=Inf, ramp::Real=0,
-                                n::Integer=4)
-    at(φ) = ramped_circular_motion(centre, radius, speed; phase=φ, normal, past, ramp,
-                                   n).path
+                                n::Integer=4, rdot::Real=0, omegadot::Real=0)
+    at(φ) = if iszero(rdot) && iszero(omegadot)
+        ramped_circular_motion(centre, radius, speed; phase=φ, normal, past, ramp, n).path
+    else
+        inspiral_circular_motion(centre, radius, speed; rdot, omegadot, phase=φ, normal,
+                                 past, ramp, n).path
+    end
     a = at(phase)
     return Prescribed(PathTuple((a, at(phase + oftype(a.circle.φ₀, π)))))
 end

@@ -1,8 +1,9 @@
 (* Writes src/particle_forms.jl from the derivations: the radial functions
    of the profile, the near-field terms of orders 1-3 and their
-   Laplacians, the lab slice of orders 1-3 and its Laplacians, and the
-   self-force coefficients. CODE.md, "The particle",
-   "The near field" and "Prescribed paths".
+   Laplacians, the lab slice of orders 1-3 and its Laplacians, the
+   self-force coefficients, and the circular binary's orbits. CODE.md,
+   "The particle", "The near field", "Prescribed paths" and
+   "Diagnostics".
 
        wolframscript -file derivations/generate.wl [output]
 
@@ -24,6 +25,7 @@ If[!ValueQ[$derivationsDirectory],
     $derivationsDirectory = DirectoryName[$InputFileName]];
 Get[FileNameJoin[{$derivationsDirectory, "common.wl"}]];
 needs["labslice"];
+needs["inspiral"];
 
 Print["generate.wl"];
 
@@ -336,6 +338,30 @@ labTypesCode := StringJoin[
     "const LabLaplacianCoefficients{T} = Tuple{", StringRiffle[Table["SVector{" <>
         ToString[labLengths[n][[2]]] <> ",T}", {n, 3}], ", "], "}\n"];
 
+(* A rational function of the circular binary's M, K, κ, x = v² and
+   s = √(1 - x), as a quotient of two polynomials with exact rational
+   coefficients. *)
+binaryVariables = {M, K, kappa, x, s};
+binaryNames = {"M", "K", "κ", "x", "s"};
+jlMonomial[exps_List] := StringRiffle[DeleteCases[MapThread[
+    Which[#2 == 0, Nothing, #2 == 1, #1, True, #1 <> "^" <> ToString[#2]] &,
+    {binaryNames, exps}], Nothing], " * "];
+jlPolynomial[p_] := StringRiffle[Map[
+    With[{mono = jlMonomial[#[[1]]]},
+        If[mono === "", jlNum[#[[2]]], jlNum[#[[2]]] <> " * " <> mono]] &,
+    CoefficientRules[Expand[p], binaryVariables]], " + "];
+binaryCode[name_String, doc_String, f_] := Module[{e = Together[f], num, den},
+    num = Numerator[e]; den = Denominator[e];
+    If[!PolynomialQ[num, binaryVariables] || !PolynomialQ[den, binaryVariables],
+        Print["FAILED: not a rational function of M, K, κ, x, s: ", f]; Exit[1]];
+    StringJoin[
+        "# ", doc, "\n",
+        "function ", name, "(M, K, κ, x, s)\n",
+        "    T = typeof(x)\n",
+        "    return ", If[den === 1, jlPolynomial[num],
+            "(" <> jlPolynomial[num] <> ") / (" <> jlPolynomial[den] <> ")"], "\n",
+        "end\n"]];
+
 (* A constant times Q^qp ℓ^lp / π. *)
 constantCode[name_String, doc_String, c_, qp_Integer] := Module[{k = piPower[c], e, p},
     e = Expand[Pi^k c];
@@ -355,8 +381,9 @@ code = StringJoin[
     "#     $TREEWAVEOLDG_WOLFRAMSCRIPT -file derivations/generate.wl\n",
     "#\n",
     "# (CLAUDE.md, \"Commands\"). The derivations are derivations/profile.wl,\n",
-    "# nearfield.wl, selfforce.wl and labslice.wl; CODE.md, \"The particle\",\n",
-    "# \"The near field\" and \"Prescribed paths\" say what these functions are.\n",
+    "# nearfield.wl, selfforce.wl, labslice.wl and inspiral.wl; CODE.md,\n",
+    "# \"The particle\", \"The near field\", \"Prescribed paths\" and\n",
+    "# \"Diagnostics\" say what these functions are.\n",
     "# Radial functions take q = |y|² and the particle size ℓ, and are per\n",
     "# unit charge.\n",
     "\n",
@@ -405,7 +432,18 @@ code = StringJoin[
     constantCode["self_force_a2a", "See `self_force_addot`.", cA2A, 2], "\n",
     constantCode["self_potential_a2",
         "Order 2's potential average: Φ̄⁽²⁾ = self_potential_a2 · a².",
-        cPotential2, 1]];
+        cPotential2, 1], "\n",
+    "# The circular binary of equal masses M and binding constant K, with\n",
+    "# κ = Q₁Q₂/4π, at speed v, x = v² and s = √(1 - x).\n",
+    binaryCode["_circular_separation",
+        "d: the separation of the circular orbit at speed v.",
+        circularSeparation], "\n",
+    binaryCode["_circular_energy_slope",
+        "dE/dd: the orbital energy's slope along the circular orbits.",
+        circularEnergySlope], "\n",
+    binaryCode["_radial_ratio2",
+        "(Ω_r/Ω)²: the radial frequency's square over the orbit's.",
+        radialRatio2]];
 
 If[!StringQ[code], Print["FAILED: the code did not evaluate to a string"]; Exit[1]];
 

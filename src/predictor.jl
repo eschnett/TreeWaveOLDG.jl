@@ -130,7 +130,8 @@ end
 
 """
     newtonian_binary(models, separation, speed; centre = (0, 0, 0), phase = 0,
-                     normal = (0, 0, 1), past = Inf, ramp = 0, n = 4)
+                     normal = (0, 0, 1), past = Inf, ramp = 0, n = 4,
+                     inspiral = false)
 
 The [`NewtonianForce`](@ref) that holds the two particles of `models`, of
 equal physical mass, on [`binary_circular_motion`](@ref)`(centre,
@@ -146,10 +147,19 @@ and the velocities opposite, so `Σ γMv = 0` and the centre of mass is
 `centre`. Unequal masses would need two radii, which
 `binary_circular_motion` does not have, and are refused; so is a pair of
 charges that alone attract more than the circle needs.
+
+With `inspiral = true` the motion is the circle that already inspirals
+(`INSPIRAL-PLAN.md`'s M7), with the same `G`: at `t = 0` the circle's
+positions and angular velocity, the separation falling at
+[`circular_orbit`](@ref)'s rate `ḋ` and the angular velocity rising at
+`Ω̇ = (dΩ/dd) ḋ` along the circular orbits, and the same past, so that
+the force takes over from a motion that already has its inspiral's
+radial velocity (`CODE.md`, "Initial data").
 """
 function newtonian_binary(models::NTuple{2,ParticleModel{T}}, separation::Real,
                           speed::Real; centre=(0, 0, 0), phase::Real=0, normal=(0, 0, 1),
-                          past::Real=Inf, ramp::Real=0, n::Integer=4) where {T}
+                          past::Real=Inf, ramp::Real=0, n::Integer=4,
+                          inspiral::Bool=false) where {T}
     models[1].M == models[2].M || throw(ArgumentError(
         "newtonian_binary holds particles of equal mass only, got $(models[1].M) and " *
         "$(models[2].M)"))
@@ -166,7 +176,13 @@ function newtonian_binary(models::NTuple{2,ParticleModel{T}}, separation::Real,
     G > 0 || throw(ArgumentError(
         "the charges alone attract more than the circle needs (G = $G); no Newtonian " *
         "force holds them on it"))
-    return NewtonianForce(G), motion
+    f = NewtonianForce(G)
+    inspiral || return f, motion
+    o = circular_orbit(models, f, separation)
+    motion = binary_circular_motion(centre, T(separation) / 2, T(speed); phase, normal,
+                                    past, ramp, n, rdot=o.ddot / 2,
+                                    omegadot=o.domega * o.ddot)
+    return f, motion
 end
 
 # The acceleration of a particle of physical mass `M` and charge `Q` at

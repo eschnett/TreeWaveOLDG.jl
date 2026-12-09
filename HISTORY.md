@@ -2289,14 +2289,52 @@ patches.
   some ranks (Slurm's peak was 114 GB on one rank against 12 to 17 GB on
   others): no per-rank memory trace is run. The launcher's hang after it
   went to SimLaunch as a report, not as a change here.
+- 2026-11-29: M7's runs went to Symmetry the day its choices were
+  settled ("Settled later"), study `twoldg-32406b4`: `d/4` (job 620370),
+  `d/6` (620381, resumed as 621986), the past's circle (620382), and
+  `d/8` on four nodes (620372). `d/8`'s first job, on
+  `cn[091-093,102]`, took 24.8 s a step from its first step, the second,
+  without `cn102`, 7.8 s; `cn102` was excluded from the spec. At the
+  second job's time limit, after its ranks had written their checkpoint,
+  its `mpiexec` died of a bus error: `juliaup` had replaced the `1.14`
+  channel's 1.14.0-beta1, which the run used, by beta2 during the job.
+  The owner chose to pin the run to beta1 (2026-12-03), and job 622714
+  resumed it to the end.
+- 2026-12-03: the owner merged pull request #28, the energy's order
+  `v⁴`, and asked for M7 to be redone on top of it, comparing whether it
+  improves things, on whichever of Symmetry, Fir, Nibi and Trillium is
+  fastest. `main` was merged into the branch rather than rebased onto,
+  so that the commits the studies name stay. `circular_orbit`'s
+  Lagrangian took the same order (`CODE.md`, "Diagnostics"), which moves
+  its rate by `3·10⁻⁵`; reread with the order's circle value added to
+  their energy, the Symmetry runs' flux balance improved by `2·10⁻⁴` at
+  every sphere. The runs went to Trillium (study `twoldg-f5ec52f`),
+  which had idle nodes while Fir and Nibi were full, and whose 192-core
+  nodes took about half Symmetry's time a step.
+- 2026-12-04: Trillium's `d/4`, `d/6` and past's circle finished, and
+  `d/8`, at `t = 52.9` of 96.5, gave Symmetry's numbers to the digits
+  printed, as did the others; the owner had it cancelled, and its last
+  three orbits are Symmetry's. The order `v⁴` improves the flux balance
+  by `2·10⁻⁴` and leaves `ḋ` where it was. M7 is done (`CODE.md`, "The
+  orbits" under "Measured results").
+- 2026-12-06: the whole suite at 9a2caf0 passed on Symmetry three ways in
+  one job (`jobs/suite.toml`, job 628893), 10771 tests each, in 78, 43 and
+  80 minutes, against 56, 27 and 60 before M7; pull request #31's CI
+  passed.
+- 2026-12-08: `main` had taken TreeAMR's test tiers (pull request #30),
+  and the owner asked for the branch to be rebased onto it. The rebase
+  drops the merge of 2026-12-03, so the commits the studies name
+  (`twoldg-32406b4`, `twoldg-f5ec52f`, `twoldg-9a2caf0`) are no longer
+  on the branch; their snapshots hold the sources. M7's new testsets take
+  a few seconds and stay in the quick tier.
 
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its
 earlier text for M0 to M5 is here, as it stood when M5 was done, and
 for M8a and M8b as it stood when M8c started, and for M8c as it stood
-when it was closed and M8d planned, and for M8d, M8e, M8f and M6a as
-they stood when each was closed, with
+when it was closed and M8d planned, and for M8d, M8e, M8f, M6a, M6b
+and M7 as they stood when each was closed, with
 the parts of its status, decisions, gates and items left to settle that
 only those milestones used. Why nested boxes, and the estimate for their
 layouts, went to `CODE.md` ("Nested boxes").
@@ -2343,8 +2381,10 @@ Defaults chosen here, to be changed if the owner objects:
 - **The transfer operator is generic in `D`** and tested in 1D and 2D,
   where it is cheap. The particle physics is three-dimensional only.
 
-Its other two defaults, generic in `T` and checkpoints as raw arrays
-with a TOML header, are in `CODE.md` ("Particles") and the plan's M7.
+Its other two defaults were generic in `T`, which is in `CODE.md`
+("Particles"), and checkpoints as raw arrays with a TOML header, which
+the plan's M7 kept until 2026-11-29 and then dropped for M6b's
+`Serialization` ("Settled later").
 
 #### M0: Documents and tooling
 
@@ -2810,6 +2850,180 @@ Measured and recorded: the condition number of the `ä` system against
 
 **Done when** the external-force particle matches M4's circle at each
 resolution, and the `ä` system's conditioning is recorded.
+
+#### M6b: The binary's parts
+
+**Status:** done (2026-11-27), merged with pull request #24
+(2026-11-29); its runs are in `CODE.md` ("The flux", "The binary" and
+"The breathing instability" under "Measured results"). Its work went
+on on `inspiral-m6b` from 2026-11-20, `d/8` over MPI on four nodes
+included (2026-11-22), and pull requests #25, the breathing instability
+at large charge and its cure, and #26, the movie of the inspiralling
+binary, were merged into the branch (2026-11-27). Its text then read,
+from here on: `INSPIRAL.md`: "Initial data: a quasi-circular orbit",
+"Diagnostics"; validation step 6, second half, as far as it can be
+checked with short runs.
+
+- **Initial data**: `Ω` from the predictor's two-body force, positions
+  and velocities about the centre of mass, `Σ γₐMₐvₐ = 0`, and the fields
+  as in "Initial data", with the parameters of "Parameters for a first
+  run"; the retarded field of M8f's assumed past, the orbit spun up from
+  rest with `n = 4` over `Δ = 10` and joined at `−T = −30`, and the
+  force taking over from whatever held the orbit over one orbit with
+  `n₂ = 4` (`CODE.md`, "Assumed pasts" under "Measured results").
+- **Diagnostics** (`src/inspiral.jl` or `src/diagnostics.jl`): `d(t)`,
+  phase, frequency, the eccentricity fit, the flux through spheres
+  `R_ext > R₂` by a Gauss product rule on the sphere of `reconstruct`ed
+  `Π_r ∂_rΦ_r`, the orbital energy, the drift of the centre of mass, and
+  the leading-order `ḋ`.
+- **The flux check** on M8e's prescribed circle in the ball, `v = 0.2`,
+  from the retarded field (the owner, 2026-11-20, in place of M4's
+  `v = 0.05` boxes): the flux averaged over whole orbits converges to the
+  retarded field's at the same points, and that matches the dipole power
+  `|d̈|²/12π` to `O(v²)`. This is the one diagnostic that a short run
+  can validate against a known answer.
+- **A short binary run** (`bin/binary.jl`): `Dynamic` from the initial
+  data, the force taking over from the past over one orbit, in the
+  seven-patch ball with M3b's nested cubes in its cube, to `t = 32` on
+  one Symmetry node.
+
+Tests: a coarse binary takes a few steps with a finite right-hand side,
+and the centre of mass stays put to roundoff over them.
+
+**Done when** the flux check passes on the circle. The short binary run
+must stay smooth through the hand-over, and its centre-of-mass drift and
+its radial and tangential forces after it are recorded, with what was and
+was not checked for instabilities in the higher derivatives.
+`CODE.md` has "Initial data" and "Diagnostics". README's status mentions
+the binary's parts.
+
+#### M7: The binary's warm-up and orbits
+
+**Status:** done (2026-12-04) on `inspiral-m7-orbits`; its runs are in
+`CODE.md` ("The orbits" under "Measured results"). Its text then read,
+from here on:
+
+**Status:** under way (2026-11-29) on `inspiral-m7-orbits`, its open
+choices settled with the owner that day (`HISTORY.md`, "Settled
+later"). Done: `ḋ` to all orders in `v` and the radial frequency
+(`CODE.md`, "Diagnostics"), the past that already inspirals
+(`CODE.md`, "Initial data"), the job specs and the analysis; the series'
+runs are next. `INSPIRAL.md`: "Initial
+data" steps 3–4, validation step 6's flux balance, `ḋ` and phase
+convergence; "Expected accuracy".
+
+It runs M6b's binary for five orbits after the hand-over in the
+seven-patch ball (below, "The ball"), not on nested boxes, whose
+estimate is in `HISTORY.md` ("Settled later").
+
+##### What the run will need
+
+- **The binary**: M6b's, `INSPIRAL.md`'s "Parameters for a first run" at
+  `v = 0.2`: `q² = 0.005`, `ℓ = 10⁻³`, the standard window `R₁ = 1.25`,
+  `R₂ = 2.5`, and the solved `ä` in the source. The breathing
+  instability's loop has a quarter of the gain it needs there, so no
+  cure is needed, and the choice of cure stays open (`CODE.md`, "Open
+  questions"); a run at larger charge with one is not part of M7.
+- **A past that already inspirals** (done, 2026-11-29:
+  `newtonian_binary(…; inspiral = true)`, `bin/binary.jl --inspiral`),
+  in place of `INSPIRAL.md`'s
+  warm-up in segments and its release, steps 3 and 4: M6b's hand-over,
+  the force taking over from the assumed past over one orbit with
+  `n₂ = 4`, from a past whose radius already shrinks at the inspiral's
+  rate. That is step 4's radial velocity from energy balance, put into
+  the past rather than into a release, so that the joined orbit carries
+  its `ḋ` and the eccentricity of `0.039q²` that M6b's circle left
+  (`CODE.md`, "The binary" and "The breathing instability" under
+  "Measured results") is removed at the source. The past keeps M8f's
+  spin-up (`n = 4` over `Δ = 10`, joined at `−T = −30`); the shrinking
+  radius and the angle that follows it must join with no jump below `a⃜`
+  and far enough back that the joint's pulse never meets the particles
+  (`CODE.md`, "Assumed pasts"). Its `ḋ` is `circular_orbit`'s, below.
+- **`ḋ` to all orders in `v`** (done, 2026-11-29): `circular_orbit`
+  (`derivations/inspiral.wl`, `CODE.md`, "Diagnostics"), the flux of
+  the two charges summed over harmonics and the circular orbits of the
+  orbital energy's Lagrangian, exact but for the scalar interaction's
+  `κv⁴` terms, about `10⁻⁵` of the rate, and the adiabatic `(ḋ/d)/Ω`,
+  about `2·10⁻⁴`, which set the tolerance below. At `v = 0.2` the next
+  order alone would miss by 1.3 %, which is why it is not the next
+  order the owner first chose (`HISTORY.md`, "Settled later"). It
+  replaces the plan's comparison with the leading order "to `O(v²)`".
+- **The eccentricity at the radial frequency** (done, 2026-11-29):
+  `circular_orbit`'s `omega_r`, 2.1 % below `Ω` at `v = 0.2`. Fitted at
+  `Ω`, M6b's `ḋ` read 1.5 % low, its 0.931 of the leading order against
+  the formula's 0.9446 (`CODE.md`, "Diagnostics").
+- **Checkpoint and restart**: M6b's (`CODE.md`, "Initial data"), each
+  rank's state, step and solve state with `Serialization`, resumed
+  through SimLaunch's restart chain bit for bit. It is readable only by
+  the same Julia, which a run and its restarts share; the raw arrays
+  and TOML header the plan first proposed are dropped.
+- **Job specs** (done, 2026-11-29): `jobs/orbits.jl` (`d/4`),
+  `orbits_h6.jl` (`d/6`) and `orbits_past.jl` (the past's inspiralling
+  circle at `d/4`), one node each, and `orbits_mpi.jl` (`d/8` on four
+  nodes), each a run resumed from checkpoints; one spec per run, since
+  SimLaunch keeps one job at a time per spec with checkpoints. Submitted
+  2026-11-29, study `twoldg-32406b4`: jobs 620370 (`d/4`), 620381
+  (`d/6`), 620382 (the past) and 620372 (`d/8`).
+- **The analysis** (done, 2026-11-29): `bin/orbits.jl`, per radial
+  period after the hand-over `ḋ` against `circular_orbit`'s, the energy's
+  loss against the flux through each sphere shifted by its radius, the
+  eccentricity at `Ω_r`, and the phase's differences and order between
+  resolutions. On synthetic rows with a known inspiral it returns the
+  rate and the balance to `10⁻⁶` and an `h²` phase error's order as 2.02.
+- **The series**: `d/4`, `d/6` and `d/8` at `P = 3`, each scaling the
+  layout as a whole, and `d/12` only if the phases of those three do not
+  separate. M6b's orbit agreed in `ḋ`, `ΔE` and eccentricity to about
+  `10⁻⁴` at `d/4`, `d/6` and `d/8` to `t = 32`, so the plan's
+  `d/8, d/12, d/16` might not show a rate at all. Record `d(t)`, the
+  phase, `ḋ`, the eccentricity, the flux balance, and the convergence
+  rate of the phase against the second order that "Expected accuracy"
+  predicts with orders 1–3.
+- **The extraction spheres** on a level whose `hₑ` is about 1 or finer
+  (16 elements per wavelength), at radii that read clean for the orbits
+  they measure (below, "The ball").
+- **No modal filter.** The energy stays an exact invariant; the paper's
+  filter, which would bring the sphere's under-resolved return later,
+  is not needed at `R1 = 100` (`CODE.md`, "Why the error outruns light"
+  and "Possible extensions").
+
+It is done when:
+
+- **the flux balances the orbital energy**: the orbit-averaged
+  `dE_orb/dt`, with the velocity terms, against the flux through
+  `R_ext` shifted back by `R_ext`, agrees to `10⁻³` per orbit at every
+  resolution;
+- **`ḋ` matches `circular_orbit`'s** to a few `10⁻⁴`, the size of what
+  it leaves out, with `d(t)` fitted at the radial frequency;
+- **the phase converges** over the series;
+
+with the eccentricity and all of it recorded in `CODE.md`'s "Measured
+results", and README's status mentioning the orbits.
+
+##### The ball
+
+M6b's layout with the sphere moved out: three nested cubes at `w0 = 4`,
+the finest of half-width 4, in the cube of `Lc = 16`, and shells of
+radial width about 1 to a Sommerfeld sphere at `R1 = 100`, M8d's ball.
+Five radial periods after the one-orbit hand-over, over which
+`bin/orbits.jl` averages, end at `t = 96.5`. The sphere's
+under-resolved return reaches the particles at about
+`(2R1 − R₂)/2 ≈ 98` and a sphere at `r` about `r/2` earlier (`CODE.md`,
+"Particles in the ball" under "Measured results"), so `R1 = 100` keeps
+the sphere causally disconnected from the particles, as the owner
+settled for M8d, and no scan in `R1` is needed. A flux balance shifted
+by `R_ext` reads each orbit's flux `R_ext` later, so it covers the
+orbits whose flux reaches the sphere while it is clean.
+
+At `d/8` M8d's ball has `1.78·10⁸` nodes, 1.8 times M6b's at `R1 = 50`,
+the extra all in the shells. M6b's `d/8` took 5.9 s a step on four
+nodes, about 2.1 s of it the field; if the field's part grows with the
+nodes and the particles' stays, a step takes about 7.5 s, and the
+24 700 steps to `t = 96.5` about 51 hours on four nodes. Scaled the same
+way, `d/4` takes about 17 hours and `d/6` about two days on one node.
+These are estimates, to be checked by each run's first steps; all run
+in 24-hour chunks from checkpoints. Should `d/12` be needed, the quarter
+ball (`CODE.md`, "Possible extensions") and the projection's speedups
+come back into question.
 
 #### M8a: What the sphere sends back
 
@@ -3416,6 +3630,152 @@ force's take-over, for M6b to take.
   hundred times the field at `r = 48`, and on the circle what it sent in
   crossed the shells at about twice the speed of light. Became M8d
   (2026-11-14).
+- M7: its outer region and its initial data; whether the fast modes are
+  damped; and, at the start of M7, its charge, its resolutions, what its
+  flux balance and its `ḋ` are measured against, its checkpoints and the
+  quarter ball. Settled 2026-11-29 by the owner, on a list of proposals
+  drawn from M6b's and M8's results:
+  - **the outer region** is the seven-patch ball, which M6b already
+    used, not nested boxes with seven or more levels, with the sphere at
+    `R1 = 100`, M8d's ball. The proposal first said `R1 = 50`, on the
+    mistaken reading that M8d's circle ran clean to `t = 90` there; that
+    run was at `R1 = 100`, and at 50 the sphere's under-resolved return
+    reaches the particles at about 49. Corrected, the owner chose 100,
+    the sphere causally disconnected from the run as settled for M8d
+    (above), over 50 with a check at 72;
+  - **the initial data** are M6b's hand-over from an assumed past whose
+    radius already shrinks at the inspiral's rate, in place of
+    `INSPIRAL.md`'s warm-up in segments of a prescribed circle with `Ω`
+    updated between them, and its release with the radial velocity from
+    energy balance ("Initial data", steps 3 and 4). That step's radial
+    velocity goes into the past instead, against the eccentricity of
+    `0.039q²` that M6b's circle left. Built the same day as
+    `inspiral_circular_motion`, M8f's spin-up read at a warped time,
+    with the inspiral linear in it (`CODE.md`, "Initial data"). `INSPIRAL.md`'s `(1 − W)Ψ̂` and
+    uniform motion's far field were ruled out before (M8c, M8d, M8e,
+    `CODE.md`, "Particles in the ball" and "Waveforms" under "Measured
+    results"), and M8f made the retarded field of an assumed past clean;
+  - **no modal filter**: the paper's filter would bring the sphere's
+    under-resolved return from `(2R₁ − R₂)/2` toward `2R₁ − R₂` at the
+    cost of the energy's exact invariance, and is not needed at
+    `R1 = 100`;
+  - **the charge** is the first run's `q² = 0.005` with the solved `ä`
+    and the standard window, where the breathing instability has a
+    quarter of the gain it needs; the choice of its cure stays open, and
+    a larger charge is not part of M7;
+  - **the resolutions** are `d/4`, `d/6` and `d/8`, with `d/12` only if
+    their phases do not separate, in place of `INSPIRAL.md`'s `d/8`,
+    `d/12`, `d/16`, since M6b's orbit agreed to about `10⁻⁴` at `d/4`
+    to `d/8`;
+  - **the flux balance** is the orbit-averaged `dE_orb/dt` against the
+    flux at `R_ext` shifted back by `R_ext`, to `10⁻³` per orbit at
+    every resolution, M6b's comparison having been one of size only;
+  - **`ḋ` is measured against a next-order formula**, derived under
+    `derivations/`, in place of the leading order "to `O(v²)`", which at
+    `v = 0.2` sets no sharp test (M6b's `ḋ` is 0.931 of it). The
+    proposal had been to accept a ratio to the leading order that stays
+    constant to `10⁻³` over resolutions and time, and to derive the
+    correction only to explain it; the owner had it derived. Started the
+    same day, the derivation showed that at `v = 0.2` the series in `v²`
+    converges too slowly for a next order to serve: two opposite
+    charges radiate `1 − 6v²/5 + 281v⁴/35 − …` of the dipole power, and
+    the rate is `1 − 17v²/10 + (302/35 + 3κ/4K)v⁴ − …` of the leading
+    order, so that the next order misses by 1.3 %. Taken to the owner,
+    who chose all orders in `v` instead (2026-11-29): the flux summed
+    over harmonics and the Lagrangian's circular orbits, `circular_orbit`
+    (`CODE.md`, "Diagnostics"). With it, M6b's flux and energy loss
+    agree with the formula to 0.1 %, and its `ḋ`, 0.931 of the leading
+    order against the formula's 0.9446, turned out to be its fit's: at
+    the orbital frequency, while the separation oscillates at the radial
+    one, 2.1 % lower, which reads the trend 1.5 % low;
+  - **checkpoints** stay M6b's `Serialization`, readable only by the same
+    Julia, and the plan's raw arrays with a TOML header are dropped;
+  - **the quarter ball** is not part of M7 unless `d/12` or finer is
+    needed.
+
+  M7's text before these decisions read:
+
+  **Status:** not started. `INSPIRAL.md`:
+  "Initial data" steps 3–4, validation step 6's flux balance, `ḋ` and
+  phase convergence; "Expected accuracy".
+
+  It runs on nested boxes (below, "The box"). The other way out, a
+  multi-patch outer region with a radiative boundary, is M8, proposed:
+  the seven-patch ball with the nested cubes in its cube and a radiative
+  outer sphere. A radiative boundary alone would not do on a uniform box:
+  even a perfect one at side 24 leaves uniform `d/12` above a node's
+  memory (below).
+
+  **What the run will need.**
+
+  - **Warm-up**: a `Prescribed` circle, run in segments. Between segments
+    `Ω` is updated from the measured radial force, with the phase kept
+    continuous, and each segment is a separate integrator started from the
+    previous state. Then **release** to `Dynamic` with the radial velocity
+    from energy balance.
+  - **Checkpoint and restart**: the state vector, `t`, the warm-up segment
+    and the parameters, as raw arrays plus a TOML header, which needs no
+    new dependency, written every
+    few minutes of wall clock. A run can then be split into chunks on
+    `amddebugq` (1 hour) or continued on `amdq` (24 hours). M6b's `d/8`
+    gave `bin/binary.jl` one (`CODE.md`, "Initial data"): each rank's
+    state, step and solve state with `Serialization`, resumed through
+    SimLaunch's restart chain, bit for bit; whether M7 keeps it, readable
+    only by the same Julia, or writes the raw arrays and header is open.
+  - **Job specs** in `jobs/` for the run, a run per resolution.
+  - **The series**: three resolutions, `P = 3`, each scaling M3b's layout
+    as a whole. Record `d(t)`, the phase, `ḋ`, the flux balance, and the
+    convergence rate of the phase against the second order that "Expected
+    accuracy" predicts with orders 1–3.
+  - **The extraction spheres** on a level whose `hₑ` is about 1 or finer
+    (16 elements per wavelength), and inside M3b's clean ball for the
+    whole run.
+
+  It is done when the flux balances the loss of orbital energy, `ḋ`
+  matches the leading-order formula to `O(v²)`, and the phase converges,
+  with all of it recorded in `CODE.md`'s "Measured results".
+
+  **The box.**
+
+  The binary radiates at the orbital frequency, so `λ = 2π/Ω ≈ 16 d₀`.
+  Even warm-up plus a single orbit (`t_end ≈ 23` in units `d₀ = M = 1`)
+  needs a periodic box with a side of `L ≈ 24` if only the radiation that
+  re-enters through the faces matters, and `L ≈ 48` if the error from the
+  non-periodic initial data at the faces matters too. With M3's finding
+  that the faces' error travels at about twice the speed of light, a
+  clean time of `t` at the window's edge needs a side of about `4t + 6`.
+  Uniform boxes at `P = 3`, at 180 bytes per node (M3):
+
+  | `hₑ` | nodes, `L = 24` | memory | nodes, `L = 48` | memory |
+  |---|---|---|---|---|
+  | `d/4` | `5.7·10⁷` | 10 GB | `4.5·10⁸` | 81 GB |
+  | `d/6` | `1.9·10⁸` | 34 GB | `1.5·10⁹` | 270 GB |
+  | `d/8` | `4.5·10⁸` | 81 GB | `3.6·10⁹` | 650 GB |
+  | `d/12` | `1.5·10⁹` | 270 GB | `1.2·10¹⁰` | 2.2 TB |
+  | `d/16` | `3.6·10⁹` | 650 GB | — | — |
+
+  A Symmetry AMD node has 256 GB (cn112 has 384 GB). So `INSPIRAL.md`'s
+  `d/8, d/12, d/16` do not fit uniformly even for one orbit, and one orbit
+  would not separate the inspiral from the eccentricity anyway.
+
+  On nested boxes (the estimate in `CODE.md`, "Nested boxes") the warm-up
+  and five orbits, `t ≈ 90`, need a clean time of about 90 at the window's edge: seven levels, side
+  512, clean to about 169 at the speed M3b measured. That is `1.0·10⁸`
+  nodes and 19 GB at `d/8`, 64 GB at `d/12` and 151 GB at `d/16`, all on
+  one node. The binary carries no net charge, so M3's drift is absent.
+  Its field at the faces is a dipole's, so the faces' error should be
+  smaller than for M3's single charge.
+
+  The time is then the source's. At `d/8` a step takes about a second,
+  mostly the projection (0.19 s per right-hand side for the binary's
+  source, M2 and M3, against about 0.06 s for the wave equation on
+  `10⁸` nodes). The run takes about 22 000 steps, so about 6 hours. At
+  `d/12` and `d/16`, with the source's cost growing with the window's
+  elements, the estimates are about 1.5 and 4 days, run in 24-hour chunks
+  from checkpoints. The projection's speedups (`CODE.md`, "Possible
+  extensions" and "Open questions") matter more here than local time
+  stepping would. Moving the projection to a GPU with the field is
+  `PLAN.md`'s "Particles on a device".
 
 ## Tests
 

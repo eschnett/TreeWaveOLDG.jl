@@ -101,7 +101,8 @@ export InspiralProblem, Prescribed, uniform_motion, field_state, particle_state,
 
 # Prescribed paths
 export circular_motion, hyperbolic_motion, retarded_field, retarded_gradient,
-       point_model, ramped_circular_motion, binary_circular_motion, smoothstep
+       point_model, ramped_circular_motion, binary_circular_motion, smoothstep,
+       inspiral_circular_motion
 
 # Dynamic particles
 export SpringForce, DipoleDrag, NoForce, NewtonianForce, NoInteraction, spring_circle,
@@ -111,7 +112,7 @@ export SpringForce, DipoleDrag, NoForce, NewtonianForce, NoInteraction, spring_c
 
 # The binary's diagnostics
 export binding_constant, orbit_diagnostics, interaction_energy4, dipole_ddot,
-       eccentricity_fit
+       eccentricity_fit, circular_flux, circular_orbit
 
 # Waveforms
 export SphereExtraction, sphere_values, sphere_modes, sphere_gradients, sphere_flux,

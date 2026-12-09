@@ -318,6 +318,17 @@ A few of the suite's files in the full tier, on four threads and with
 `jobs/tests_by_part.jl`, whose `parts` name them (`test/runtests.jl`
 with the files named); a new part is a new snapshot.
 
+M7's orbits: `bin/binary.jl --inspiral` from the past that already
+inspirals ("Initial data"), on Symmetry `jobs/orbits.jl` (`d/4`),
+`orbits_h6.jl` (`d/6`), `orbits_past.jl` (the past's circle) and
+`orbits_mpi.jl` (`d/8` on four nodes), a spec per run, since SimLaunch
+keeps one job at a time per spec with checkpoints; `bin/orbits.jl` compares them with
+`circular_orbit`'s rate, the flux and each other, in seconds:
+
+```bash
+julia --project=. bin/orbits.jl 4=ROWS:FLUX 6=ROWS:FLUX 8=ROWS:FLUX
+```
+
 The movie of two charges on a circle ("The movie"): `bin/orbit_movie.jl`
 writes frames of the field in the orbit's plane, `bin/orbit_exact.jl`
 the exact field's frames for the same options (about a second per frame
@@ -608,6 +619,10 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   a point at `r` from the centre from `t ≈ (L/2 - r)/2` on ("Uniform
   motion"); on nested boxes it crosses the coarse levels at about 1.5
   times, from `t ≈ (L/2 - r)/1.5` on ("Nested boxes").
+- **Fit a binary's separation at its radial frequency,**
+  `circular_orbit(…).omega_r`, 2 % below the orbital one at `v = 0.2`:
+  at `Ω` the eccentricity's oscillation leaks into the trend, and M6b's
+  `ḋ` read 1.5 % low ("Diagnostics").
 - **Sample a particle's force every step when looking for anything
   smaller than an impulse.** A face crossing lasts `2ℓ` over the speed
   across the face, a few steps, and its impulse is tens to hundreds of

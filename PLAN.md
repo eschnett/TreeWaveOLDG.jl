@@ -238,8 +238,8 @@ written 2026-11-09) brought it to 1.9 times. By pass, in ms:
 On the local ball the right-hand side went from 23.7 to 13.6 ns per node;
 its shells, 76 % of the nodes, take the general path and are now most of
 it. At M3b's scale (0.06 s per right-hand side on `10⁸` nodes flat,
-against 0.19 s for the source; `INSPIRAL-PLAN.md`, M7's "The box") the
-cube's part is now about twice the flat cost.
+against 0.19 s for the source; M7's former "The box", in `HISTORY.md`,
+"Settled later") the cube's part is now about twice the flat cost.
 
 - **The rest of the cube's cost.** The flat path was to bring the cube
   to within about 20 % of the flat cost, and stops at 1.9 times: the

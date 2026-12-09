@@ -1,6 +1,7 @@
-# The binary's diagnostics (INSPIRAL-PLAN.md, M6b): its orbit, energy and
-# centre of mass from the particles' state, the leading-order inspiral,
-# and the eccentricity fit, each held to an orbit known in closed form.
+# The binary's diagnostics (INSPIRAL-PLAN.md, M6b and M7): its orbit,
+# energy and centre of mass from the particles' state, the inspiral at the
+# leading order and to all orders in `v`, and the eccentricity fit, each
+# held to an orbit known in closed form.
 
 using LinearAlgebra: norm
 using StaticArrays: SVector
@@ -100,6 +101,95 @@ end
     @test round(dipole_ddot(ms, f, 1.0); sigdigits=2) == -8.5e-5
     @test dipole_ddot((ms[1], ms[1]), f, 1.0) == 0
     @test binding_constant((ms[1], ms[1]), NoInteraction()) ≈ q^2 / 4π rtol = 1e-15
+end
+
+@testset "The flux of a turning pair is the sum over its harmonics" begin
+    # Guards `circular_flux` (`derivations/inspiral.wl`): one charge alone
+    # radiates `γ⁴Q²a²/12π` (CODE.md, "The flux"), which every harmonic
+    # contributes to, and two opposite charges `0.96395…` of the point
+    # dipole's at `v = 0.2`, the value of the Bessel integrals in Wolfram.
+    # A wrong coefficient, a dropped `1/γ²` or a harmonic cut short breaks
+    # one of them; past `v = 1/3` the series' terms grow and it refuses.
+    for v in (0.05, 0.2, 1 / 3)
+        Ω = 0.4
+        γ⁴ = 1 / (1 - v^2)^2
+        @test circular_flux(1.0, 0.0, Ω, v) ≈ γ⁴ * (Ω * v)^2 / 12π rtol = 4e-15
+    end
+    v = big(1) / 5
+    exact = v^2 / 12big(π) / (1 - v^2)^2
+    @test abs(circular_flux(big(1), big(0), big(1), v) / exact - 1) < 1e-70
+    q = sqrt(0.005)
+    dipole = (2q * 0.2 * 0.4)^2 / 12π
+    @test circular_flux(q, -q, 0.4, 0.2) / dipole ≈ 0.96395750645838311132 rtol = 4e-16
+    @test circular_flux(Float32(q), Float32(-q), 0.4f0, 0.2f0) isa Float32
+    @test_throws ArgumentError circular_flux(q, -q, 1.0, 0.34)
+end
+
+@testset "The circular orbit's inspiral holds every order in v" begin
+    # Guards `circular_orbit` (`derivations/inspiral.wl`): at M6b's binary
+    # its rate and flux are those of the Bessel integrals and the circular
+    # orbits evaluated in Wolfram; at small `v` its rate over the leading
+    # order follows `1 - 17v²/10 + (302/35 + 39κ/8K)v⁴`; its energy is
+    # `orbit_diagnostics`' with the order `v⁴` on `newtonian_binary`'s
+    # circle, whose speed it finds to the `(33/32)(|κ|/Md)v²` by which the
+    # predictor's boosted static field, without the order `v⁴`, differs from
+    # the Lagrangian, the energy to the matching `4·10⁻⁵`; and `Ω_r` is `Ω/γ`
+    # but for the scalar interaction. Unequal masses are refused.
+    q = sqrt(0.005)
+    ms = (ParticleModel(; Q=q, ℓ=1e-3, M=1.0), ParticleModel(; Q=-q, ℓ=1e-3, M=1.0))
+    f = NewtonianForce(0.08204)
+    o = circular_orbit(ms, f, 0.9988)
+    @test o.v ≈ 0.20008306949540984703 rtol = 1e-15
+    @test o.flux ≈ 3.2861830357950987977e-6 rtol = 1e-14
+    @test o.ddot ≈ -8.2023314916778508912e-5 rtol = 1e-14
+    @test o.ddot / dipole_ddot(ms, f, 0.9988) ≈ 0.94460725630236090113 rtol = 1e-14
+    @test o.omega ≈ 2o.v / 0.9988 rtol = 1e-15
+    @test 0.979 < o.omega_r / o.omega < 0.9795
+    K = binding_constant(ms, f)
+    ε = -q^2 / 4π / K
+    for d in (40.0, 60.0)
+        od = circular_orbit(ms, f, d)
+        series = 1 - 17od.v^2 / 10 + (302 / 35 + 39ε / 8) * od.v^4
+        @test abs(od.ddot / dipole_ddot(ms, f, d) - series) < 30 * od.v^6
+        # The scalar interaction's first order is `(5κ/2K) v²`.
+        first = sqrt(1 - od.v^2) * (1 - 5ε * od.v^2 / 2)
+        @test od.omega_r / od.omega ≈ first rtol = 4ε^2
+    end
+    for v in (0.05, 0.2)
+        fv, motion = newtonian_binary(ms, 1.0, v)
+        trs = motion.path(0.0)
+        oc = circular_orbit(ms, fv, 1.0)
+        @test oc.v ≈ v rtol = 6e-4 * v^2
+        @test oc.energy ≈ orbit_diagnostics(ms, fv, map(tr -> tr.z, trs),
+                                            map(tr -> tr.v, trs), map(tr -> tr.a, trs),
+                                            map(tr -> tr.ȧ, trs)).energy rtol = 6e-5
+    end
+    heavy = (ms[1], ParticleModel(; Q=-q, ℓ=1e-3, M=2.0))
+    @test_throws ArgumentError circular_orbit(heavy, f, 1.0)
+end
+
+@testset "The binary that already inspirals starts at the circular orbit's rates" begin
+    # Guards `newtonian_binary(…; inspiral = true)` (INSPIRAL-PLAN.md's
+    # M7): the same `G` as the circle's, and at `t = 0` the circle's
+    # separation and frequency with the separation falling at
+    # `circular_orbit`'s `ḋ` and the frequency rising at `(dΩ/dd) ḋ`, with
+    # `dΩ/dd` about Kepler's `-3Ω/2d`; a radial speed of the particle
+    # taken for the separation's, or `Ω̇` of the wrong sign, breaks them.
+    q = sqrt(0.005)
+    ms = (ParticleModel(; Q=q, ℓ=1e-3, M=1.0), ParticleModel(; Q=-q, ℓ=1e-3, M=1.0))
+    f, motion = newtonian_binary(ms, 1.0, 0.2; past=30.0, ramp=10.0, inspiral=true)
+    f0, _ = newtonian_binary(ms, 1.0, 0.2; past=30.0, ramp=10.0)
+    @test f == f0
+    o = circular_orbit(ms, f, 1.0)
+    od(t) = (trs = motion.path(t);
+             orbit_diagnostics(ms, f, map(tr -> tr.z, trs), map(tr -> tr.v, trs)))
+    @test od(0.0).d ≈ 1 rtol = 1e-15
+    @test od(0.0).ddot ≈ o.ddot rtol = 1e-12
+    @test od(0.0).omega ≈ 0.4 rtol = 1e-14
+    @test (od(1.0).omega - od(-1.0).omega) / 2 ≈ o.domega * o.ddot rtol = 1e-9
+    @test o.domega ≈ -1.5o.omega rtol = 0.01
+    @test od(10.0).d ≈ 1 + 10o.ddot rtol = 1e-15
+    @test norm(od(5.0).centre) <= 1e-15
 end
 
 @testset "The eccentricity fit finds the oscillation about a secular trend" begin

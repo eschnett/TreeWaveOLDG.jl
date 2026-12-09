@@ -10,7 +10,7 @@
 #         [--ell=1e-3] [--source-addot=solved] [--tau=2] [--window=1.25,2.5] \
 #         [--q2=0.005] [--oz=0.0093] [--predictor-drag=0] [--mpi] \
 #         [--checkpoint=DIR] [--restart-from=DIR] [--walltime=SECONDS] \
-#         [--ckevery=7200] [--stop-at-step=N]
+#         [--ckevery=7200] [--stop-at-step=N] [--inspiral]
 #
 # Two particles of `M = 1`, `Q = ±√0.005`, `ℓ = 10⁻³`, at separation 1, each
 # at speed `v`, on `binary_circular_motion`'s circle about the centre
@@ -27,6 +27,13 @@
 # about `hshell` to a Sommerfeld sphere at `R1`; the window `R₁ = 1.25`,
 # `R₂ = 2.5`, about `o` (`--window=R₁,R₂`). `--prescribed` runs the past's
 # circle instead, on the same grid and steps.
+#
+# `--inspiral` gives the past the inspiral's radial velocity
+# (`INSPIRAL-PLAN.md`'s M7): `newtonian_binary(…; inspiral = true)`, the
+# same circle at `t = 0` and the same spin-up, the separation falling at
+# `circular_orbit`'s `ḋ` and `Ω` rising with it, so that the force takes
+# over from a motion that already inspirals and the release's
+# eccentricity of `0.039q²` is not made (`CODE.md`, "Initial data").
 #
 # Two options are experiments on the solved `ä`'s jumps where a support
 # straddles an element face (`CODE.md`, "The binary" under "Measured
@@ -93,6 +100,8 @@
 #   `report_seconds` is the last report's, these rows' own cost.
 #
 # At `t = 0` also `G`, `K`, the leading-order `ddot0` (`dipole_ddot`),
+# the circular orbit's `ddotc` to all orders in `v` and its radial
+# frequency `Omega_r`, at which to fit the eccentricity (`circular_orbit`),
 # `nodes`, `steps`, `dt`, `ranks` and `setup_seconds`.
 #
 # With `--mpi` it runs over MPI under `mpiexec`, in an environment that
@@ -150,6 +159,7 @@ function binary_evolve(backend)
     jevery = parse(Float64, option("jevery", "0.125"))
     source_tol = parse(Float64, option("source-tol", "0.1"))
     prescribed = "--prescribed" in ARGS
+    inspiral = "--inspiral" in ARGS
     ℓ = parse(Float64, option("ell", "1e-3"))
     source_addot = Symbol(option("source-addot", "solved"))
     source_tau = parse(Float64, option("tau", "2"))
@@ -163,7 +173,7 @@ function binary_evolve(backend)
     q2 = parse(Float64, option("q2", "0.005"))
     q = sqrt(q2)
     ms = (ParticleModel(; Q=q, ℓ, M=1.0), ParticleModel(; Q=-q, ℓ, M=1.0))
-    f, past = newtonian_binary(ms, d0, v; centre=o, past=T, ramp, n)
+    f, past = newtonian_binary(ms, d0, v; centre=o, past=T, ramp, n, inspiral)
     motion = prescribed ? past :
              Dynamic((NoForce(), NoForce()), past; interaction=f, onset, n2, source_tol,
                      source_addot, source_tau,
@@ -188,10 +198,14 @@ function binary_evolve(backend)
     emit(tag..., 0.0, "G", f.G)
     emit(tag..., 0.0, "K", binding_constant(ms, f))
     emit(tag..., 0.0, "ddot0", dipole_ddot(ms, f, d0))
+    orbit0 = circular_orbit(ms, f, d0)
+    emit(tag..., 0.0, "ddotc", orbit0.ddot)
+    emit(tag..., 0.0, "Omega_r", orbit0.omega_r)
     emit(tag..., 0.0, "Omega", Ω)
     emit(tag..., 0.0, "onset", onset)
     emit(tag..., 0.0, "ell", ℓ)
     emit(tag..., 0.0, "q2", q2)
+    emit(tag..., 0.0, "inspiral", Int(inspiral))
     emit(tag..., 0.0, "oz", o[3])
     emit(tag..., 0.0, "windowR1", wR₁)
     emit(tag..., 0.0, "windowR2", wR₂)
