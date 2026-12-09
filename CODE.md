@@ -9259,6 +9259,35 @@ the new momentum remainder. The old measurements above retain their
 original split. `jobs/instant_orbits_h{4,6,8}.jl` use the M7 extraction,
 restart and final-time settings with separate run and flux names.
 
+**Source control.** Symmetry job 632064 evaluated both sources inside
+the finite body, outside its support, in the window transition and
+outside the window. `bin/instantaneous_control.jl` compares the second
+source against a high-precision spatial Hessian of the field, the density
+and an independently differentiated momentum. At the core probe, distance
+$3.8794\times10^{-4}$ from the centre, the absolute differences were
+$3.75\times10^{-10}$ on the circle and $7.53\times10^{-10}$ with
+the second harmonic. On the latter path the first source was
+$-2.09572\times10^{-5}$ there, within $5.7\times10^{-14}$ of the
+chain-rule reference. All four circle probes gave zero for the first
+source. An earlier double-precision Hessian comparison (632062)
+lost digits in the subtraction of the density in the core. The short
+binary check (632066) used an accelerated hand-over ending at
+$t=0.03125$ and reached $t=0.0625$.
+
+**Initial data and force closure.** Symmetry job 632075 checked both
+bodies straddling a Cartesian face. Before momentum truncation the
+reconstructed initial fields agreed at four points from the core to
+outside the window, with a maximum difference of $1.78\times10^{-15}$
+in $\Phi$ and zero in $\Pi$. The independent check displaces each
+particle and the two actual grid vectors, re-evaluates the finite-body
+force integral, and differences the full hand-over residual. With
+$\epsilon=10^{-4},5\times10^{-5},2.5\times10^{-5}$ the derivative
+residual norms during hand-over were $1.17\times10^{-8}$,
+$2.89\times10^{-9}$ and $7.08\times10^{-10}$. After hand-over they were
+$1.22\times10^{-9}$, $3.13\times10^{-10}$ and $9.57\times10^{-11}$.
+The algebraic residuals were $1.31\times10^{-13}$ and $6.03\times10^{-12}$
+at these two test states. The check is `bin/check_instant_force.jl`.
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine
