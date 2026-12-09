@@ -2899,9 +2899,9 @@ the binary's parts.
 
 #### M7: The binary's warm-up and orbits
 
-**Status:** done (2026-12-04) on `inspiral-m7-orbits`; its runs are in
-`CODE.md` ("The orbits" under "Measured results"). Its text then read,
-from here on:
+**Status:** done (2026-12-04), merged with pull request #31
+(2026-12-09); its runs are in `CODE.md` ("The orbits" under "Measured
+results"). Its text then read, from here on:
 
 **Status:** under way (2026-11-29) on `inspiral-m7-orbits`, its open
 choices settled with the owner that day (`HISTORY.md`, "Settled
