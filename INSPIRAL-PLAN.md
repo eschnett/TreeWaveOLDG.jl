@@ -8,7 +8,7 @@ below without links.
 
 **Status.** M0 to M5 are done; M6a is done (2026-11-20), merged with
 pull request #21; M6b is done (2026-11-27), merged with pull request
-#24; M7 is done (2026-12-04) on `inspiral-m7-orbits`; of M8,
+#24; M7 is done (2026-12-04), merged with pull request #31; of M8,
 M8a and M8b are done (2026-11-11), M8a's gate having passed, and M8c is
 done (2026-11-14), merged with pull request #15. M8d, data that are the
 field far from an accelerated particle, is done (2026-11-15), merged with
@@ -227,12 +227,12 @@ instability" in "Measured results".
 
 ## M7: The binary's warm-up and orbits
 
-Done (2026-12-04) on `inspiral-m7-orbits`, its pull request not yet
-opened. The past that already inspirals is `CODE.md`'s ("Initial
-data"), `ḋ` to all orders in `v` with the scalar interaction's order
-`v⁴` and the radial frequency "Diagnostics", and the series, the flux
-balance, the eccentricity and the phase's convergence under "The
-orbits" in "Measured results".
+Done (2026-12-04); merged with pull request #31 (2026-12-09), rebased
+onto `main`'s test tiers. The past that already inspirals is
+`CODE.md`'s ("Initial data"), `ḋ` to all orders in `v` with the scalar
+interaction's order `v⁴` and the radial frequency "Diagnostics", and
+the series, the flux balance, the eccentricity and the phase's
+convergence under "The orbits" in "Measured results".
 
 ## M8: The particles in the seven-patch ball
 
