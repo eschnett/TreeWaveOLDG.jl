@@ -9209,6 +9209,56 @@ fifth period, and its `Ω` grows linearly, so it leaves the circular
 orbits and its energy against its flux is no balance (1.1 % in the first
 period, 3.3 % in the fourth).
 
+### The instantaneous M7 split
+
+The binary driver selects the independent order-three field and momentum
+split with `--instantaneous --inspiral`. The evolved variables are the
+two grid remainders and each body's position and velocity. Write
+$H=W\sum_b\Psi_b(z_b,v_b,a_b,j_{0b},b_{0b})$, using the original
+finite lab-sliced field, its leading dipole evaluated with the solved
+acceleration. The analytic momentum is $K=D_0 H$. The two grid rates are
+
+$$
+\dot\phi=\pi+(K-DH),\qquad
+\dot\pi=\Delta_h\phi+(\Delta H-\rho-DK).
+$$
+
+Both parenthesized sources go through the original support-split
+projection and shared-node averaging. The momentum rate also goes
+through the momentum truncation used at RK stages. Inside the window,
+the boosted static term obeys
+$\Delta_x\Phi_C-\rho=(v\cdot\nabla_x)^2\Phi_C$. This identity
+uses the finite body at its actual position and velocity.
+
+For the prescribed control, $j_0=-\omega^2v$ and $b_0=-\omega^2a$.
+For the equal-mass binary, let $r=z_1-z_2$, $u=v_1-v_2$ and
+$g=a_1-a_2$. Use $\lambda=\Omega_0^2(d_0/|r|)^3$, normalized to
+the initial M7 circle. Body 1 has $j_0=-\lambda u/2$ and
+$b_0=-(\lambda g+\dot\lambda u)/2$, with
+$\dot\lambda=-3\lambda(r\cdot u)/|r|^2$. Body 2 takes the opposite
+vectors. This choice follows the local circular frequency scale as the
+separation changes. Both derivatives include the dependence of the
+proxy coefficients on the relative state.
+
+The direction $D_0$ advances $(z,v,a)$ at $(v,a,j_0)$, and $D$ at
+$(v,a,j)$ with the actual jerk. To evaluate $DK$, first displace the
+state along $D$, recompute the proxy at the displaced state, then
+differentiate $H$ along the resulting $D_0$. The mixed partial gives
+$DK$ at fixed spatial position. The solver first zeros the full
+finite-body force residual, with the original bare mass and own static
+field convention. It then zeros the first derivative of the same
+hand-over residual. That derivative includes the moving density
+kernels, the analytic field and momentum, the hand-over weight and
+the projected grid rates evaluated at the trial jerk.
+
+Initial data add $H_{\rm old}-H$ and $K_{\rm old}-K$ to the original
+retarded-past remainders before nodal momentum truncation. This keeps
+the physical initial prescription, including its finite-size correction.
+At fixed mesh the limiter can remove a different highest mode of
+the new momentum remainder. The old measurements above retain their
+original split. `jobs/instant_orbits_h{4,6,8}.jl` use the M7 extraction,
+restart and final-time settings with separate run and flux names.
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine

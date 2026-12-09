@@ -138,6 +138,7 @@ include("inspiral.jl")
 include("prescribed.jl")
 include("predictor.jl")
 include("dynamic.jl")
+include("instantaneous.jl")
 include("diagnostics.jl")
 include("extraction.jl")
 

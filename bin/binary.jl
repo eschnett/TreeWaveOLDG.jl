@@ -179,7 +179,13 @@ function binary_evolve(backend)
                      source_addot, source_tau,
                      predictor_external=κ == 0 ? (NoForce(), NoForce()) :
                                         (DipoleDrag(o, q2, κ), DipoleDrag(o, q2, κ)))
-    p = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), motion; order)
+    instant = "--instantaneous" in ARGS
+    if instant
+        order == 3 && κ == 0 && source_addot === :solved || error(
+            "--instantaneous uses its own order-three binary predictor")
+    end
+    particle_motion = instant ? TreeWaveOLDG.Instantaneous(motion,TreeWaveOLDG.BinaryProxy(Ω^2*d0^3)) : motion
+    p = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), particle_motion; order)
     retarded = Window(o, rx1, rx2; continuity=4)
     ck = checkpoint_options(comm)
     resumed = read_checkpoint(ck, p.wave.fs)
@@ -192,7 +198,7 @@ function binary_evolve(backend)
         resume_integrator!(integ, resumed.u, resumed.nstep)
         prescribed || solve_state!(motion, resumed.solve)
     end
-    tag = (prescribed ? "circle" : "binary", hdiv, levels, w0, order)
+    tag = ((prescribed ? "circle" : "binary") * (instant ? "-instantaneous" : ""), hdiv, levels, w0, order)
     QUIET[] || println(join(("threads", "motion", "hdiv", "levels", "w0", "order", "t",
                              "quantity", "value"), '\t'))
     emit(tag..., 0.0, "G", f.G)
@@ -252,14 +258,15 @@ function binary_evolve(backend)
             emit(tag..., t, "Ft$k", dot(Fg[k], τ))
             emit(tag..., t, "Fn$k", dot(Fg[k], cross(ρ, τ)))
         end
-        for k in 1:2, (name, s) in (("a", :a), ("ad", :ȧ), ("add", :ä), ("a3", :a⃛),
-                                     ("a4", :a⃜))
+        jet_columns = instant ? (("a", :a), ("ad", :ȧ)) :
+                      (("a", :a), ("ad", :ȧ), ("add", :ä), ("a3", :a⃛), ("a4", :a⃜))
+        for k in 1:2, (name, s) in jet_columns
             x = getfield(jets[k], s)
             for (i, xyz) in enumerate("xyz")
                 emit(tag..., t, "$name$k$xyz", x[i])
             end
         end
-        if previous[] !== nothing
+        if !instant && previous[] !== nothing
             t₋, jets₋ = previous[]
             for k in 1:2
                 rate = (jets[k].ä - jets₋[k].ä) / (t - t₋)
@@ -267,13 +274,13 @@ function binary_evolve(backend)
                 emit(tag..., t, "jerkgap$k", gap)
             end
         end
-        previous[] = (t, jets)
+        instant || (previous[] = (t, jets))
         for k in 1:2, (name, x) in (("z", zs[k]), ("v", vs[k]))
             for (i, xyz) in enumerate("xyz")
                 emit(tag..., t, "$name$k$xyz", x[i])
             end
         end
-        if !prescribed && motion.scratch.last !== nothing
+        if !instant && !prescribed && motion.scratch.last !== nothing
             for k in 1:2, (i, xyz) in enumerate("xyz")
                 emit(tag..., t, "addp$k$xyz", motion.scratch.last.addot_predicted[k][i])
             end
@@ -284,7 +291,7 @@ function binary_evolve(backend)
                 emit(tag..., t, "mbeta$k", motion.scratch.bias[k][2])
             end
         end
-        if !prescribed && motion.scratch.last !== nothing
+        if !instant && !prescribed && motion.scratch.last !== nothing
             l = motion.scratch.last
             emit(tag..., t, "iterations", l.iterations)
             emit(tag..., t, "projections", l.projections)
@@ -313,6 +320,12 @@ function binary_evolve(backend)
                 end
             end
         end
+        if instant && !prescribed && motion.scratch.last !== nothing
+            record = motion.scratch.last
+            for key in (:iterations, :projections, :residual, :jerk_residual)
+                emit(tag..., t, string(key), getproperty(record, key))
+            end
+        end
         emit(tag..., t, "step_seconds", step_seconds[])
         if !prescribed
             now = solve_seconds(motion)
@@ -331,7 +344,7 @@ function binary_evolve(backend)
     lastck = time()
     steps = 0
     while integ.nstep < integ.nsteps
-        renewed[] = !prescribed && integ.t >= nextfresh[]
+        renewed[] = !instant && !prescribed && integ.t >= nextfresh[]
         if renewed[]
             renew_jacobian!(motion)
             nextfresh[] += jevery
