@@ -9313,6 +9313,7 @@ fixed probes, one near the orbit and one in the window transition.
 | Two frequencies | 1/2 | 1.40e-7 | 1.47e-6 | 1.15e-7 | 1.09e-6 | 1.92e-6 |
 | Two frequencies | 1/4 | 2.83e-8 | 7.30e-7 | 7.61e-8 | 1.87e-6 | 2.11e-6 |
 | Two frequencies | 1/8 | 1.05e-8 | 2.95e-7 | 1.05e-7 | 2.49e-6 | 3.82e-6 |
+| Two frequencies | 1/16 | 2.44e-10 | 2.14e-8 | 9.17e-9 | 2.02e-6 | 5.28e-6 |
 
 Against the retarded point field on the two-frequency path, the maximum
 $\Phi$ differences are $1.22\times10^{-5}$, $2.33\times10^{-6}$ and
@@ -9321,10 +9322,14 @@ $5.27\times10^{-5}$ and $1.62\times10^{-6}$. On that path the maximum
 force change from width $1/4$ to $1/8$ is $1.90\times10^{-7}$ for the
 exact split and $3.85\times10^{-6}$ for the instantaneous split. The
 force discrepancy on these meshes grows during evolution, including
-at the face. All three widths substantially exceed the body radius
+at the face. At width $1/16$, the retarded field and momentum errors
+fall to $5.72\times10^{-9}$ and $1.05\times10^{-7}$. The maximum force
+change from $1/8$ to $1/16$ is $1.73\times10^{-8}$ for the exact split
+and $3.66\times10^{-6}$ for the instantaneous split. The peak difference
+between splits grows at each refinement. All four widths exceed the body radius
 $0.001$. The first-order force trend in the earlier one-element pilot
 (631956) used a different mismatch applied only at order three. The
-evolved controls are Symmetry jobs 632067, 632068 and 632070–632073.
+evolved controls are Symmetry jobs 632067, 632068, 632070–632073 and 632115.
 
 **Restart.** An uninterrupted short binary and the same binary restarted
 from a checkpoint produced bitwise-identical orbit, acceleration, jerk
@@ -9364,6 +9369,25 @@ through 96.5 and joins at the recorded restart time. Its inputs are one
 SimLaunch run directory and an output prefix. `bin/orbits.jl` reads
 the resulting `.rows` and `.flux` files using the same analysis as M7.
 `bin/compare_m7_phase.jl` reads the matched-resolution pairs.
+
+**Coarse production result.** The $d/4$ run recorded every one of the
+12,353 orbit samples and 1,545 flux samples through $t=96.5$. The process
+then received SIGBUS and Slurm recorded a failure. The sampling and
+finiteness checks passed, and the M7 analysis recovered all five periods
+from the saved output. Here $F_R/E-1$ compares the retarded-time mean
+flux at radius $R$ to the mean energy loss over the same emission period.
+
+| Period | Instantaneous $\langle\dot d\rangle$ | Published $d/4$ | New rate / formula − 1 | $F_4/E-1$ | $F_6/E-1$ | $F_8/E-1$ | $F_{12}/E-1$ |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | −8.217163e-5 | −8.219106e-5 | −6.67e-5 | 1.75e-4 | 5.46e-4 | 5.61e-4 | 1.95e-3 |
+| 2 | −8.239575e-5 | −8.239569e-5 | 7.05e-5 | 9.06e-5 | 4.66e-4 | 4.74e-4 | 1.86e-3 |
+| 3 | −8.260876e-5 | −8.260821e-5 | 5.55e-5 | 1.31e-4 | 5.14e-4 | 5.17e-4 | 1.92e-3 |
+| 4 | −8.282200e-5 | −8.281967e-5 | 2.68e-5 | 1.64e-4 | 5.47e-4 | 5.48e-4 | 1.95e-3 |
+| 5 | −8.304985e-5 | −8.305065e-5 | 1.57e-4 | — | — | — | — |
+
+The fitted eccentricity is $1.006\times10^{-5}$, compared with the
+published $d/4$ value $1.029\times10^{-5}$. All fifth-period retarded
+extraction windows extend beyond the final sample.
 
 ## What carried over from TreeWave, and what did not
 
