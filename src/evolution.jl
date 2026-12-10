@@ -1380,7 +1380,9 @@ alone. Does nothing when `p` does not truncate.
 One work item per element applies `Π` one dimension at a time, as a
 rank-one update, on the thread that owns the element's block.
 """
-function truncate_state!(u, p::WaveProblem{T,D}) where {T,D}
+truncate_state!(u, p::WaveProblem) = truncate_variable!(u, p, 2)
+
+function truncate_variable!(u, p::WaveProblem{T,D}, var::Int) where {T,D}
     p.truncate || return u
     ua = statearray(u, p.fs)
     E = p.fs.forest.N ÷ (order(p.element) + 1)
@@ -1389,20 +1391,20 @@ function truncate_state!(u, p::WaveProblem{T,D}) where {T,D}
     # goes through; an element-shaped `ndrange` keeps the block axis last,
     # so each block runs on the thread that owns it there too.
     tables = p.metric === nothing ? p.element : p.metric.truncation
-    launch_truncation!(backend, ua, tables, p, E)
+    launch_truncation!(backend, ua, tables, p, E, var)
     synchronize(backend)
     return u
 end
 
-launch_truncation!(backend, ua, tables, p::WaveProblem{T,D}, E) where {T,D} =
+launch_truncation!(backend, ua, tables, p::WaveProblem{T,D}, E, var=2) where {T,D} =
     TreeAMR.launch_by_owner!(truncate_kernel!, backend, ua, tables,
-                             Val(order(p.element) + 1), 2, p.valD;
+                             Val(order(p.element) + 1), var, p.valD;
                              ndrange=(ntuple(_ -> E, D)..., nblocks(p.fs)))
 
 launch_truncation!(backend, ua, tables::ElementTruncation, p::WaveProblem{T,D},
-                   E) where {T,D} =
+                   E, var=2) where {T,D} =
     TreeAMR.launch_by_owner!(element_truncate_kernel!, backend, ua, tables,
-                             Val(order(p.element) + 1), 2, p.valD, E;
+                             Val(order(p.element) + 1), var, p.valD, E;
                              ndrange=(ntuple(_ -> E, D)..., nblocks(p.fs)))
 
 """

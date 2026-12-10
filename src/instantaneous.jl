@@ -41,6 +41,41 @@ function proxy_fields(p::BinaryProxy, state::NTuple{2})
             Trajectory(; b.z, b.v, b.a, ȧ=-jerk, ä=-snap))
 end
 
+"""
+    RelativeForceProxy()
+
+Experimental equal-mass predictor for nonradial relative motion. Infer
+the radial and tangential acceleration coefficients from the instantaneous
+relative state. Use their local inverse-cube scaling to predict a jerk
+and differentiate that whole prediction along its own direction for the
+next coefficient. See "Leading errors in the instantaneous split" in
+`CODE.md` for the model, measurements, and limitations.
+"""
+struct RelativeForceProxy end
+struct RelativeCoefficientTime end
+
+function relative_jerk(r, u, g)
+    rr = dot(r, r)
+    radial = dot(r, u) / rr
+    transverse = u - radial*r
+    speed2 = dot(transverse, transverse)
+    iszero(speed2) && throw(DomainError(speed2, "the relative-force predictor needs transverse motion"))
+    B = dot(g, transverse) / speed2
+    L = -dot(g - B*u, r) / rr
+    return -L*u + 3L*radial*r + B*g - 3B*radial*u
+end
+
+function proxy_fields(::RelativeForceProxy, state::NTuple{2})
+    a, b = state
+    r, u, g = a.z-b.z, a.v-b.v, a.a-b.a
+    j = relative_jerk(r, u, g)
+    # D₀(r,u,g) = (u,g,j) includes the inferred coefficients' derivatives.
+    dual(x, dx) = ForwardDiff.Dual{RelativeCoefficientTime}(x, dx)
+    snap = part.(relative_jerk(dual.(r,u), dual.(u,g), dual.(g,j)))
+    return (Trajectory(; a.z, a.v, a.a, ȧ=j/2, ä=snap/2),
+            Trajectory(; b.z, b.v, b.a, ȧ=-j/2, ä=-snap/2))
+end
+
 # First-order displacement in the indicated direction. Nesting the
 # displacements differentiates the inner vector field as well.
 function displace(state, t)
@@ -50,18 +85,22 @@ function displace(state, t)
 end
 
 """
-    Instantaneous(motion, proxy)
+    Instantaneous(motion, proxy; truncate_first=false)
 
 Use independent analytic field and momentum subtractions for a
 prescribed or dynamic `InspiralProblem`. The analytic field uses the
 actual acceleration and the proxy's two higher coefficients. Its
 derivative along the proxy motion supplies the analytic momentum.
+With `truncate_first=true`, project the first source into the same
+element space as the truncated momentum after shared-node averaging.
 See "The instantaneous M7 split" in `CODE.md` for the two grid sources.
 """
 struct Instantaneous{M,P}
     motion::M
     proxy::P
+    truncate_first::Bool
 end
+Instantaneous(motion, proxy; truncate_first=false) = Instantaneous(motion, proxy, truncate_first)
 retarded_path(m::Instantaneous) = retarded_path(m.motion)
 kernel_trajectories(m::Instantaneous,p::InspiralProblem,u,t) =
     kernel_trajectories(m.motion,p,u,t)
@@ -247,6 +286,7 @@ function sourced_rates!(rates,base,p,state)
             average_shared!(statearray(rates,p.wave.fs),p.shared,i,Val(order(p.wave.element)+1))
         end
     end
+    p.motion.truncate_first && truncate_variable!(rates, p.wave, 1)
     rates .+= base
     truncate_state!(rates,p.wave)
     return rates

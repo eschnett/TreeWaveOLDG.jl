@@ -493,7 +493,8 @@ For an inspiral, the total field `Φ` and its rate `Π = ∂ₜΦ` instead,
 `(Φ, Π)`: the remainder's two variables, plus `W Σ_k Ψ̂_k` and
 `W Σ_k 𝒟Ψ̂_k` at the points where the window is not zero, evaluated on
 the host, along the particles' trajectories `trajs` of the state at `t`.
-A [`Dynamic`](@ref) motion solves for them on each call, so a caller that
+An [`Instantaneous`](@ref) split adds its own independent field and momentum.
+A [`Dynamic`](@ref) motion solves for the trajectories on each call, so a caller that
 reads several planes at one time passes them once.
 """
 function plane_values(ex::PlaneExtraction{T}, wave::WaveProblem, u::AbstractVector;
@@ -510,13 +511,16 @@ function plane_values(ex::PlaneExtraction{T}, p::InspiralProblem{T,K}, u::Abstra
     w = p.window
     near = [j for j in eachindex(ex.points)
             if ex.inside[j] && !iszero(w(ex.points[j]))]
+    instantaneous = p.motion isa Instantaneous
+    analytic = instantaneous ? nominal_state(p.motion.proxy,trajs) : trajs
     Threads.@threads for j in near
         x = ex.points[j]
         W = w(x)
         for k in 1:K
-            m, tr = p.models[k], trajs[k]
-            Φ[j] += W * field_of_order(m, x, tr, p.order)
-            Π[j] += W * rate_of_order(m, x, tr, p.order)
+            m, tr = p.models[k], analytic[k]
+            g = field_of_order(m, x, tr, p.order)
+            Φ[j] += W * (instantaneous ? val(g) : g)
+            Π[j] += W * (instantaneous ? part(g) : rate_of_order(m, x, tr, p.order))
         end
     end
     return Φ, Π

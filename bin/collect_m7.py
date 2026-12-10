@@ -11,13 +11,19 @@ CONSTANTS = ("G", "q2", "Omega_r", "onset", "dt", "steps")
 def collect(run, output, legacy_circle_energy=False):
     constants, rows, flux = {}, {}, {}
     header = None
+    motion = None
     for log in sorted(run.glob("[0-9]*-*/output.log")):
         values, start = {}, None
         metadata = {}
         for line in log.open(encoding="utf-8", errors="replace"):
             fields = line.rstrip().split("\t")
-            if len(fields) != 9 or fields[1] not in ("binary", "binary-instantaneous"):
+            if len(fields) != 9 or fields[1] not in ("binary", "binary-instantaneous",
+                    "binary-instantaneous-relative", "binary-instantaneous-projected",
+                    "binary-instantaneous-relative-projected"):
                 continue
+            if motion is not None and motion != fields[1]:
+                raise ValueError(f"Motion scheme changed at {log}")
+            motion = fields[1]
             t, key, value = float(fields[6]), fields[7], float(fields[8])
             if key in CONSTANTS + QUANTITIES and not (math.isfinite(value) and math.isfinite(t)):
                 raise ValueError(f"Nonfinite {key} at {t} in {log}")

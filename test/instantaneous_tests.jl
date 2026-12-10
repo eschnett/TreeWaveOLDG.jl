@@ -60,3 +60,50 @@ end
     @test a.ȧ ≈ jerk(0.)
     @test a.ä ≈ ForwardDiff.derivative(jerk,0.)
 end
+
+@testset "Independent split in plane extraction and first-source projection" begin
+    c = SVector(2.,2.,2.)
+    s = Trajectory(; z=c+SVector(.11,.08,-.03), v=SVector(.08,.15,.01),
+                   a=SVector(-.06,.01,.02), ȧ=SVector(.03,-.02,.01))
+    path = Prescribed(t -> (trajectory_at(s,t),))
+    wave = WaveProblem(wave_forest(Float64, Val(3), 3, 2; roots=2, L=4.), Element(Float64,3))
+    m = ParticleModel(; Q=.07, M=1., ℓ=.04)
+    w = Window(c, .5, 1.5; continuity=4)
+    proxy=HarmonicProxy(.16)
+    make(filter)=InspiralProblem(wave,(m,),w,Instantaneous(path,proxy;truncate_first=filter))
+    p=make(true)
+    u=zeros(TreeWaveOLDG.fieldlength(p)+6)
+    ex=PlaneExtraction(wave,c+SVector(.75,.125,.0625),.125,3)
+    fields,momenta=plane_values(ex,p,u,0.;trajs=(s,))
+    for (i,x) in enumerate(ex.points)
+        function field(t)
+            z,v,a = s.z+t*s.v, s.v+t*s.a, s.a-t*.16*s.v
+            return w(x)*particle_field(m,x,Trajectory(;z,v,a,ȧ=-.16*v,ä=-.16*a))
+        end
+        @test fields[i] ≈ field(0.)
+        @test momenta[i] ≈ ForwardDiff.derivative(field,0.)
+    end
+    base=zeros(TreeWaveOLDG.fieldlength(p))
+    original=TreeWaveOLDG.sourced_rates!(similar(base),base,make(false),(s,))
+    projected=TreeWaveOLDG.sourced_rates!(similar(base),base,p,(s,))
+    # Reuse the standard momentum projection on a copy of the old first rate.
+    variables(v)=TreeWaveOLDG.statearray(v,wave.fs)
+    var(v,i)=selectdim(variables(v),4,i)
+    tmp=copy(original)
+    var(tmp,2) .= var(original,1)
+    truncate_state!(tmp,wave)
+    @test norm(var(projected,1)-var(original,1)) > 1e-10
+    @test var(projected,1) ≈ var(tmp,2)
+    @test var(projected,2) == var(original,2)
+end
+
+@testset "Instantaneous radial and tangential predictor" begin
+    r, u, g = SVector(1.,.04,.01), SVector(-.001,.4,.015), SVector(-.16,-.008,.002)
+    jets = (Trajectory(; z=r/2, v=u/2, a=g/2), Trajectory(; z=-r/2, v=-u/2, a=-g/2))
+    a,b = TreeWaveOLDG.proxy_fields(RelativeForceProxy(),jets)
+    @test a.ȧ == -b.ȧ && a.ä == -b.ä
+    jerk(t) = TreeWaveOLDG.relative_jerk(r+t*u,u+t*g,g+t*(a.ȧ-b.ȧ))/2
+    @test a.ȧ ≈ jerk(0.)
+    @test a.ä ≈ (jerk(1e-5)-jerk(-1e-5))/(2e-5) rtol=1e-8
+    @test_throws DomainError TreeWaveOLDG.relative_jerk(SVector(1.,0.,0.),SVector(.3,0.,0.),g)
+end

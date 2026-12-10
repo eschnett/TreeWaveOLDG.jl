@@ -10,7 +10,8 @@
 #         [--ell=1e-3] [--source-addot=solved] [--tau=2] [--window=1.25,2.5] \
 #         [--q2=0.005] [--oz=0.0093] [--predictor-drag=0] [--mpi] \
 #         [--checkpoint=DIR] [--restart-from=DIR] [--walltime=SECONDS] \
-#         [--ckevery=7200] [--stop-at-step=N] [--inspiral]
+#         [--ckevery=7200] [--stop-at-step=N] [--inspiral] [--instantaneous]
+#         [--truncate-first] [--relative-proxy]
 #
 # Two particles of `M = 1`, `Q = ±√0.005`, `ℓ = 10⁻³`, at separation 1, each
 # at speed `v`, on `binary_circular_motion`'s circle about the centre
@@ -184,7 +185,12 @@ function binary_evolve(backend)
         order == 3 && κ == 0 && source_addot === :solved || error(
             "--instantaneous uses its own order-three binary predictor")
     end
-    particle_motion = instant ? TreeWaveOLDG.Instantaneous(motion,TreeWaveOLDG.BinaryProxy(Ω^2*d0^3)) : motion
+    truncate_first = "--truncate-first" in ARGS
+    relative = "--relative-proxy" in ARGS
+    (truncate_first || relative) && !instant && throw(ArgumentError(
+        "--truncate-first and --relative-proxy require --instantaneous"))
+    proxy = relative ? RelativeForceProxy() : BinaryProxy(Ω^2*d0^3)
+    particle_motion = instant ? Instantaneous(motion, proxy; truncate_first) : motion
     p = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), particle_motion; order)
     retarded = Window(o, rx1, rx2; continuity=4)
     ck = checkpoint_options(comm)
@@ -198,7 +204,11 @@ function binary_evolve(backend)
         resume_integrator!(integ, resumed.u, resumed.nstep)
         (prescribed || instant) || solve_state!(motion, resumed.solve)
     end
-    tag = ((prescribed ? "circle" : "binary") * (instant ? "-instantaneous" : ""), hdiv, levels, w0, order)
+    label = prescribed ? "circle" : "binary"
+    instant && (label *= "-instantaneous")
+    relative && (label *= "-relative")
+    truncate_first && (label *= "-projected")
+    tag = (label, hdiv, levels, w0, order)
     QUIET[] || println(join(("threads", "motion", "hdiv", "levels", "w0", "order", "t",
                              "quantity", "value"), '\t'))
     emit(tag..., 0.0, "G", f.G)

@@ -74,25 +74,30 @@ end
 # The particle crosses the y face through the box centre at exactly
 # t=1/4 on every mesh. The two splittings start with the same physical
 # data and use the same RK stages, averaging, limiter and quadrature.
-function crossing_control(hdiv,amplitude)
+function crossing_control(hdiv,amplitude; dtdiv=1, ell=.001, truncate_first=false, scheme="both", fine_quadrature=false)
+    scheme in ("both","instant","exact") || throw(ArgumentError("unknown scheme $scheme"))
+    dtdiv > 0 || throw(ArgumentError("dtdiv must be positive"))
     forest,L = box(hdiv,1,4.0)
     c = SVector(L/2,L/2,L/2)
     offset = only(control_path(zero(c),amplitude).path(0.25)).z[2]
     path = control_path(c+SVector(.031,-offset,.069),amplitude)
-    m = ParticleModel(;Q=sqrt(.005),ℓ=.001,M=1.)
+    m = ParticleModel(;Q=sqrt(.005),ℓ=ell,M=1.)
     w = Window(c,1.25,2.5;continuity=4)
     wx = Window(c,9.,10.;continuity=4)
     rule = SupportRule(Float64)
-    motion = TW.Instantaneous(path,TW.HarmonicProxy(.4^2))
+    tables = fine_quadrature ? TransferTables(Float64,3; q=9, nsinh=64, nmid=24,
+        ninner=36, graded=((1,20),(2,16),(3,12),(4,10))) : TransferTables(Float64,3)
+    motion = TW.Instantaneous(path,TW.HarmonicProxy(.4^2); truncate_first)
     for (name,split) in (("exact",path),("instant",motion))
+        scheme in ("both",name) || continue
         wave = WaveProblem(forest,Element(Float64,3))
-        p = InspiralProblem(wave,(m,),w,split)
+        p = InspiralProblem(wave,(m,),w,split; tables)
         u = inspiral_initial_state(p;retarded=wx)
         # Dyadic common output times and the crossing time are exact.
-        dt = 1/(32hdiv)
+        dt = 1/(32*hdiv*dtdiv)
         integ = inspiral_integrator(p,u,0.,.5;dt)
         while true
-            if integ.nstep % hdiv == 0
+            if integ.nstep % (hdiv*dtdiv) == 0
                 t = integ.t
                 state = path.path(t)
                 tr = only(state)
@@ -122,7 +127,10 @@ end
 
 if abspath(PROGRAM_FILE)==(@__FILE__)
     if "--crossing" in ARGS
-        crossing_control(parse(Int,option("hdiv","4")),parse(Float64,option("amplitude","0.08")))
+        crossing_control(parse(Int,option("hdiv","4")),parse(Float64,option("amplitude","0.08"));
+                         dtdiv=parse(Int,option("dtdiv","1")), ell=parse(Float64,option("ell",".001")),
+                         truncate_first="--truncate-first" in ARGS, scheme=option("scheme","both"),
+                         fine_quadrature="--fine-quadrature" in ARGS)
     else
         source_control()
     end

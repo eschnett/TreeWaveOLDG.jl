@@ -110,7 +110,7 @@ export SpringForce, DipoleDrag, NoForce, NewtonianForce, NoInteraction, spring_c
        support_integrals, field_force, own_force, other_force, Dynamic, solve_jets,
        dynamic_initial_state, renew_jacobian!, solve_seconds, solve_state, solve_state!
 
-export Instantaneous, HarmonicProxy, BinaryProxy
+export Instantaneous, HarmonicProxy, BinaryProxy, RelativeForceProxy
 
 # The binary's diagnostics
 export binding_constant, orbit_diagnostics, interaction_energy4, dipole_ddot,
