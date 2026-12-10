@@ -1,10 +1,25 @@
 # Instantaneous analytic field and independent momentum. Only (φ,π,z,v)
 # are integrated. The trajectory arguments below carry instantaneous
 # coefficient values or directions for differentiation.
+"""
+    HarmonicProxy(omega2)
+
+Use `j₀ = -omega2*v` and `b₀ = -omega2*a` in the order-three particle
+field. For a single-frequency prescribed motion, pass its squared
+angular frequency.
+"""
 struct HarmonicProxy{T}
     omega2::T
 end
 
+"""
+    BinaryProxy(mu)
+
+Local circular-frequency predictor for an equal-mass pair. With
+`λ = mu/|z₁-z₂|³`, the first body's proxy jerk is `-λ*(v₁-v₂)/2`,
+and the second body's is its negative. The next coefficient is the
+chain derivative of that jerk. M7 uses `mu = Ω₀²*d₀³`.
+"""
 struct BinaryProxy{T}
     mu::T
 end
@@ -34,6 +49,15 @@ function displace(state, t)
     end
 end
 
+"""
+    Instantaneous(motion, proxy)
+
+Use independent analytic field and momentum subtractions for a
+prescribed or dynamic `InspiralProblem`. The analytic field uses the
+actual acceleration and the proxy's two higher coefficients. Its
+derivative along the proxy motion supplies the analytic momentum.
+See "The instantaneous M7 split" in `CODE.md` for the two grid sources.
+"""
 struct Instantaneous{M,P}
     motion::M
     proxy::P
@@ -134,9 +158,10 @@ end
 
 # Add the old finite-particle split back to the original physical data
 # and subtract the new one at the same node, before stage truncation.
-struct ChangedSplit{F,M,N}
+struct ChangedSplit{F,M,J,N}
     old::F
     models::M
+    old_jets::J
     nominal::N
 end
 
@@ -147,17 +172,20 @@ function (data::ChangedSplit)(x,var)
     W = old.window(x)
     iszero(W) && return u
     for i in eachindex(data.models)
-        m, tr = data.models[i],old.trajs[i]
+        m, tr = data.models[i],data.old_jets[i]
         G = field_of_order(m,x,data.nominal[i],3)
-        oldpart = var == 1 ? field_of_order(m,x,tr,old.order) : rate_of_order(m,x,tr,old.order)
+        oldpart = var == 1 ? field_of_order(m,x,tr,3) : rate_of_order(m,x,tr,3)
         u += W*(oldpart-(var == 1 ? val(G) : part(G)))
     end
     return u
 end
 
 function split_initial_data(m::Instantaneous,p,trajs,t;kwargs...)
-    old = RemainderData(p,retarded_path(m)(t),t;kwargs...)
-    return ChangedSplit(old,p.models,nominal_state(m.proxy,trajs))
+    old_jets = retarded_path(m)(t)
+    old = RemainderData(p,old_jets,t;kwargs...)
+    # far=:uniform changes the data outside the window. The old split
+    # to add back within it is still the accelerated analytic field.
+    return ChangedSplit(old,p.models,old_jets,nominal_state(m.proxy,trajs))
 end
 
 ForwardDiff.:≺(::Type{ActualTime},::Type{ProxyTime}) = true

@@ -9288,6 +9288,36 @@ $1.22\times10^{-9}$, $3.13\times10^{-10}$ and $9.57\times10^{-11}$.
 The algebraic residuals were $1.31\times10^{-13}$ and $6.03\times10^{-12}$
 at these two test states. The check is `bin/check_instant_force.jl`.
 
+**Which historical series to compare.** Reprocessing the three
+`twoldg-32406b4` runs together recovers the published phase maxima in
+every period (including $7.34\times10^{-7}$ rad for $d/6-d/8$ in
+period five). Combining the later Trillium $d/6$ with the earlier
+Symmetry $d/8$ instead gives $4.10\times10^{-6}$ rad in that period.
+The two versions of `circular_orbit` supplied slightly different
+pasts. Their initial separation rates were $-8.186429022468496\times10^{-5}$
+(Symmetry) and $-8.186164610243002\times10^{-5}$ (Trillium). All three
+new runs use the later M7 past. The partial original Trillium $d/8$
+therefore also provides a matched-past phase comparison through its
+last sample; it covers two complete radial periods. Reprocessing the
+older energies adds $(33/8)(Q_1Q_2/4\pi d)v^4$ to the logged energy,
+with negative $Q_1Q_2$ for this binary. This reproduces the published
+$d/8$ flux residuals, including $1.32\times10^{-4}$ at $R=4$ and
+$5.91\times10^{-4}$ at $R=12$ in period one.
+
+The production snapshot is `e9f3e07`, Trillium study
+`m7-instant-e9f3e07`. The first allocations were jobs 3068701 ($d/4$),
+3068700 ($d/6$) and 3068703 ($d/8$ across four nodes). The study uses
+the archived `twoldg-f5ec52f` serial and MPI manifests, with the MPI
+environment's package path set to the new solver. Both use Julia
+1.13.4 and TreeAMR 0.3.3. The original and instantaneous runs have
+distinct study, orbit and flux names. Within the new study on scratch,
+`analysis/` holds the joined reference rows and flux. `bin/collect_m7.py`
+checks the time and extraction grids against the expected samples
+through 96.5 and joins at the recorded restart time. Its inputs are one
+SimLaunch run directory and an output prefix. `bin/orbits.jl` reads
+the resulting `.rows` and `.flux` files using the same analysis as M7.
+`bin/compare_m7_phase.jl` reads the matched-resolution pairs.
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine

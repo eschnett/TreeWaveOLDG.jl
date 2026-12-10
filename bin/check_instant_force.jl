@@ -21,18 +21,22 @@ function force_check()
     u = dynamic_initial_state(p;retarded=wx)
     du = similar(u)
     jets = past.path(0.)
-    old = TW.RemainderData(p,jets,0.;retarded=wx)
-    new = TW.split_initial_data(split,p,jets,0.;retarded=wx)
     J = TW.nominal_state(split.proxy,jets)
-    for x in (jets[1].z+SVector(.00031,.00015,.00018), centre+SVector(.54,.23,.13),
-              c+SVector(1.67,.1,.2),c+SVector(3.,0.,0.)), var in 1:2
-        ao = sum(k -> var == 1 ? particle_field(models[k],x,jets[k]) :
-                                 particle_rate(models[k],x,jets[k]),1:2)
-        an = sum(k -> (var==1 ? TW.val : TW.part)(particle_field(models[k],x,J[k])),1:2)
-        residual = (old(x,var)+w(x)*ao)-(new(x,var)+w(x)*an)
-        println(join(("initial",var,norm(x-jets[1].z),residual),'\t'))
-        @assert abs(residual) < 2e-11
+    for (name,options) in (("retarded",(;retarded=wx)), ("uniform",(;far=:uniform)))
+        old = TW.RemainderData(p,jets,0.;options...)
+        new = TW.split_initial_data(split,p,jets,0.;options...)
+        points = (jets[1].z+SVector(.00031,.00015,.00018), centre+SVector(.54,.23,.13),
+                  c+SVector(1.67,.1,.2), c+SVector(3.,0.,0.))
+        for x in points, var in 1:2
+            ao = sum(k -> var == 1 ? particle_field(models[k],x,jets[k]) :
+                                     particle_rate(models[k],x,jets[k]),1:2)
+            an = sum(k -> (var==1 ? TW.val : TW.part)(particle_field(models[k],x,J[k])),1:2)
+            residual = (old(x,var)+w(x)*ao)-(new(x,var)+w(x)*an)
+            println(join(("initial",name,var,norm(x-jets[1].z),residual),'\t'))
+            @assert abs(residual) < 2e-11
+        end
     end
+    "--initial-only" in ARGS && return
     for t in (.25,.75)
         inspiral_rhs!(du,u,p,t)
         state = dyn.scratch.last.trajs

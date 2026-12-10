@@ -43,7 +43,7 @@ def collect(run, output, legacy_circle_energy=False):
                 d = record["d"]
                 speed = d * record["omega"] / 2
                 kappa = -constants["q2"] / (4 * math.pi)
-                record["energy"] -= (33 / 8) * kappa / d * speed**4
+                record["energy"] += (33 / 8) * kappa / d * speed**4
             rows[t] = metadata[t], record
         fluxfile, = log.parent.glob("flux-*.tsv")
         with fluxfile.open() as f:

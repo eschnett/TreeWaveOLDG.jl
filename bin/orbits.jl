@@ -183,4 +183,4 @@ function main()
     return nothing
 end
 
-main()
+abspath(PROGRAM_FILE) == (@__FILE__) && main()
