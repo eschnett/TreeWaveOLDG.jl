@@ -9249,7 +9249,12 @@ finite-body force residual, with the original bare mass and own static
 field convention. It then zeros the first derivative of the same
 hand-over residual. That derivative includes the moving density
 kernels, the analytic field and momentum, the hand-over weight and
-the projected grid rates evaluated at the trial jerk.
+the projected grid rates evaluated at the trial jerk. Each correction
+divides a body’s residual by $M[(1-\sigma)+\sigma\gamma]$, with
+$\sigma$ the hand-over weight. The solver recomputes the complete
+residual after the correction. Production used an absolute tolerance
+of $10^{-10}$ on the largest component of the scaled residual. Each
+stage starts from the prescribed past evaluated at that time.
 
 Initial data add $H_{\rm old}-H$ and $K_{\rm old}-K$ to the original
 retarded-past remainders before nodal momentum truncation. This keeps
@@ -9287,6 +9292,15 @@ $2.89\times10^{-9}$ and $7.08\times10^{-10}$. After hand-over they were
 $1.22\times10^{-9}$, $3.13\times10^{-10}$ and $9.57\times10^{-11}$.
 The algebraic residuals were $1.31\times10^{-13}$ and $6.03\times10^{-12}$
 at these two test states. The check is `bin/check_instant_force.jl`.
+
+**Restart.** An uninterrupted short binary and the same binary restarted
+from a checkpoint produced bitwise-identical orbit, acceleration, jerk
+and flux records on Symmetry. Job 632088 tested the production snapshot,
+which serialized the last stage's diagnostic values. Job 632105 repeated
+the comparison with those values omitted from the checkpoint. Both
+versions recompute the force closure from the evolved state at each
+stage. The quick CPU regression suite passed in job 632100, including
+independent checks of the two sources and the relative-state predictor.
 
 **Which historical series to compare.** Reprocessing the three
 `twoldg-32406b4` runs together recovers the published phase maxima in

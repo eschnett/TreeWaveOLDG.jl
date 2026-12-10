@@ -18,12 +18,17 @@ def read_runs(files):
                 t = float(time)
                 if kind == "force":
                     distance, *force = map(float, values)
+                    if len(force) != 3 or not all(map(math.isfinite, force)):
+                        raise ValueError(f"Invalid force at t={t} in {filename}")
                     if t == 0.25 and abs(distance) > 2e-13:
                         raise ValueError(f"{filename} missed the prescribed face crossing")
                     forces[key][t] = force
                 else:
                     probe, variable, value, reference = values
-                    fields[key][t, int(probe), int(variable)] = float(value), float(reference)
+                    sample = float(value), float(reference)
+                    if not all(map(math.isfinite, sample)):
+                        raise ValueError(f"Invalid field at t={t} in {filename}")
+                    fields[key][t, int(probe), int(variable)] = sample
     return forces, fields
 
 

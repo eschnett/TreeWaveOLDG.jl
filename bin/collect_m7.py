@@ -19,6 +19,8 @@ def collect(run, output, legacy_circle_energy=False):
             if len(fields) != 9 or fields[1] not in ("binary", "binary-instantaneous"):
                 continue
             t, key, value = float(fields[6]), fields[7], float(fields[8])
+            if key in CONSTANTS + QUANTITIES and not (math.isfinite(value) and math.isfinite(t)):
+                raise ValueError(f"Nonfinite {key} at {t} in {log}")
             if key in CONSTANTS:
                 if key in constants and constants[key] != value:
                     raise ValueError(f"{key} changed between segments at {log}")
@@ -53,8 +55,10 @@ def collect(run, output, legacy_circle_energy=False):
             header = head
             for line in f:
                 if line.strip():
-                    t = float(line.split("\t", 1)[0])
-                    flux[t] = line
+                    numbers = list(map(float, line.split()))
+                    if len(numbers) != len(header.split()) or not all(map(math.isfinite,numbers)):
+                        raise ValueError(f"Invalid flux row in {fluxfile}: {line.rstrip()}")
+                    flux[numbers[0]] = line
     times = sorted(rows)
     n = int(constants["steps"])
     dt = constants["dt"]

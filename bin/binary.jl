@@ -196,7 +196,7 @@ function binary_evolve(backend)
     integ = inspiral_integrator(p, u0, 0.0, tend; dt)
     if resumed !== nothing
         resume_integrator!(integ, resumed.u, resumed.nstep)
-        prescribed || solve_state!(motion, resumed.solve)
+        (prescribed || instant) || solve_state!(motion, resumed.solve)
     end
     tag = ((prescribed ? "circle" : "binary") * (instant ? "-instantaneous" : ""), hdiv, levels, w0, order)
     QUIET[] || println(join(("threads", "motion", "hdiv", "levels", "w0", "order", "t",
@@ -369,7 +369,10 @@ function binary_evolve(backend)
                                  ck.walltime, now - lastck > ck.every))
         stop |= integ.nstep == ck.stopat
         if stop || due
-            write_checkpoint(ck, integ, prescribed ? nothing : solve_state(motion),
+            # The instantaneous closure is recomputed from u. Its last
+            # stage diagnostics are not restart state.
+            saved_solve = (prescribed || instant) ? nothing : solve_state(motion)
+            write_checkpoint(ck, integ, saved_solve,
                              previous[], nextfresh[])
             lastck = time()
             emit(tag..., integ.t, "checkpoint_step", integ.nstep)
