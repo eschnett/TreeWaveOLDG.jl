@@ -9377,7 +9377,7 @@ finiteness checks passed, and the M7 analysis recovered all five periods
 from the saved output. Here $F_R/E-1$ compares the retarded-time mean
 flux at radius $R$ to the mean energy loss over the same emission period.
 
-| Period | Instantaneous $\langle\dot d\rangle$ | Published $d/4$ | New rate / formula − 1 | $F_4/E-1$ | $F_6/E-1$ | $F_8/E-1$ | $F_{12}/E-1$ |
+| Period | Instantaneous $\langle\dot d\rangle$ | Original Symmetry $d/4$ | New rate / formula − 1 | $F_4/E-1$ | $F_6/E-1$ | $F_8/E-1$ | $F_{12}/E-1$ |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | −8.217163e-5 | −8.219106e-5 | −6.67e-5 | 1.75e-4 | 5.46e-4 | 5.61e-4 | 1.95e-3 |
 | 2 | −8.239575e-5 | −8.239569e-5 | 7.05e-5 | 9.06e-5 | 4.66e-4 | 4.74e-4 | 1.86e-3 |
