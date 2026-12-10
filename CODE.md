@@ -9293,6 +9293,39 @@ $1.22\times10^{-9}$, $3.13\times10^{-10}$ and $9.57\times10^{-11}$.
 The algebraic residuals were $1.31\times10^{-13}$ and $6.03\times10^{-12}$
 at these two test states. The check is `bin/check_instant_force.jl`.
 
+**Prescribed face crossing.** The primary circle has radius $0.5$ and
+$\omega=0.4$. The second path adds $A\cos(\nu t+0.3)n$, with
+$A=0.08$, $\nu=2\omega$ and $n=(0.6,0.8,0)$. Its jerk differs from
+$j_0$ by $A\nu(\nu^2-\omega^2)\sin(\nu t+0.3)n$, and its second
+derivative of acceleration differs from $b_0$ by
+$A\nu^2(\nu^2-\omega^2)\cos(\nu t+0.3)n$. Both paths cross an element
+face at $t=0.25$. The measurements below compare the full scalar force
+(the finite-body analytic contribution plus the grid contribution)
+between splits at 17 equally spaced times from 0 to 0.5. The field
+columns give maximum absolute differences over those times and two
+fixed probes, one near the orbit and one in the window transition.
+
+| Path | Element width | $\max\lvert\Delta\Phi\rvert$ | $\max\lvert\Delta\Pi\rvert$ | Initial $\lVert\Delta F\rVert$ | Crossing $\lVert\Delta F\rVert$ | $\max\lVert\Delta F\rVert$ |
+|---|---:|---:|---:|---:|---:|---:|
+| Circle | 1/2 | 8.67e-19 | 4.28e-18 | <4e-18 | 4.39e-19 | 3.47e-18 |
+| Circle | 1/4 | 8.67e-19 | 7.85e-18 | <4e-18 | 3.47e-18 | 3.47e-18 |
+| Circle | 1/8 | 8.67e-19 | 2.71e-17 | <4e-18 | 3.58e-18 | 3.58e-18 |
+| Two frequencies | 1/2 | 1.40e-7 | 1.47e-6 | 1.15e-7 | 1.09e-6 | 1.92e-6 |
+| Two frequencies | 1/4 | 2.83e-8 | 7.30e-7 | 7.61e-8 | 1.87e-6 | 2.11e-6 |
+| Two frequencies | 1/8 | 1.05e-8 | 2.95e-7 | 1.05e-7 | 2.49e-6 | 3.82e-6 |
+
+Against the retarded point field on the two-frequency path, the maximum
+$\Phi$ differences are $1.22\times10^{-5}$, $2.33\times10^{-6}$ and
+$3.55\times10^{-8}$, and those in $\Pi$ are $1.29\times10^{-4}$,
+$5.27\times10^{-5}$ and $1.62\times10^{-6}$. On that path the maximum
+force change from width $1/4$ to $1/8$ is $1.90\times10^{-7}$ for the
+exact split and $3.85\times10^{-6}$ for the instantaneous split. The
+force discrepancy on these meshes grows during evolution, including
+at the face. All three widths substantially exceed the body radius
+$0.001$. The first-order force trend in the earlier one-element pilot
+(631956) used a different mismatch applied only at order three. The
+evolved controls are Symmetry jobs 632067, 632068 and 632070–632073.
+
 **Restart.** An uninterrupted short binary and the same binary restarted
 from a checkpoint produced bitwise-identical orbit, acceleration, jerk
 and flux records on Symmetry. Job 632088 tested the production snapshot,
