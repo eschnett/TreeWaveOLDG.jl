@@ -9369,6 +9369,10 @@ through 96.5 and joins at the recorded restart time. Its inputs are one
 SimLaunch run directory and an output prefix. `bin/orbits.jl` reads
 the resulting `.rows` and `.flux` files using the same analysis as M7.
 `bin/compare_m7_phase.jl` reads the matched-resolution pairs.
+`bin/format_m7_comparison.py` takes the published reanalysis and the
+new `orbits.jl` report, verifies all three widths and the extraction
+coverage, and places the two series side by side. The study's final
+analysis target is `analysis/instantaneous-comparison.md`.
 
 **Coarse production result.** The $d/4$ run recorded every one of the
 12,353 orbit samples and 1,545 flux samples through $t=96.5$. The process
@@ -9513,6 +9517,19 @@ in each pair use the same reference and physical data.
 | $1/2$ | 1.923e-6 | 4.027e-7 | 1.094e-6 | 9.081e-8 |
 | $1/4$ | 2.112e-6 | 2.588e-7 | 1.869e-6 | 1.583e-8 |
 | $1/8$ | 3.821e-6 | 2.960e-7 | 2.493e-6 | 5.960e-8 |
+| $1/16$ | 5.281e-6 | 3.702e-7 | 2.019e-6 | 1.205e-7 |
+
+Symmetry jobs 633251, 633226, 633227 and 633250 used the projected
+source. At $1/16$ the projection reduced the peak by a factor of 14.3.
+The three finest projected peaks show no positive convergence order.
+The projected physical force changed by $2.15\times10^{-7}$ from
+$1/4$ to $1/8$ and $2.21\times10^{-7}$ from $1/8$ to $1/16$.
+The corresponding exact-jet differences were $1.90\times10^{-7}$
+and $1.73\times10^{-8}$. At $1/16$ the maximum split
+differences at the two field probes fell to $1.71\times10^{-10}$ in
+$\Phi$ and $2.56\times10^{-8}$ in $\Pi$. The projected field errors
+against the retarded point reference there were $5.78\times10^{-9}$
+and $1.05\times10^{-7}$.
 
 At $h=1/4$, halving the RK4 step changed the split-force difference by
 at most $2.61\times10^{-11}$ (633228). The unfiltered peak was
@@ -9695,6 +9712,36 @@ residuals at $R=4,6,8,12$ were $5.47\times10^{-5}$,
 $2.05\times10^{-4}$, $2.63\times10^{-4}$ and $8.32\times10^{-4}$.
 Trillium job 3081576 analyzed the first allocations with Julia 1.13.4
 and reproduced the earlier common first-period analysis byte for byte.
+
+**Short released-orbit comparison.** Changing only the projection leaves
+the continuum functions $H,K$ and the algebraic acceleration equation
+the same. This permits a comparison from a common accepted checkpoint
+with both grid remainders and both particle states identical. The
+first-source projection enters the differentiated force through the
+grid rates, so the initial jerk can already differ. Trillium job
+3081936 restarted $d/4$ at $t=90.9375$ and evolved both versions for
+0.375. The baseline reproduced every saved position, velocity,
+separation and phase in the production interval bit for bit. The
+projected branch initially had identical force and acceleration.
+The maximum differences during the interval were $1.49\times10^{-9}$
+in total scalar force, $2.08\times10^{-7}$ in accepted-state jerk,
+$6.31\times10^{-11}$ in separation and $3.59\times10^{-11}$ rad
+in phase. The maximum force differences on the two steps bracketing
+each body's face crossing were $5.17\times10^{-10}$ and
+$1.30\times10^{-9}$, respectively. Job 3082113 repeated the comparison
+at $d/6$ starting at $t=46.15104167$. The unprojected replay again
+matched production bit for bit, with identical initial force and
+acceleration across treatments. The maximum changes were
+$4.45\times10^{-9}$ in force, $1.37\times10^{-7}$ in jerk,
+$2.02\times10^{-10}$ in separation and $5.94\times10^{-12}$ rad in
+phase. The two crossing brackets reached $1.79\times10^{-10}$ and
+$4.01\times10^{-9}$ in force difference. The signed differences in
+$\int\sum_b v_b\cdot F_b\,dt$ were $3.60\times10^{-11}$ at $d/4$
+and $3.68\times10^{-11}$ at $d/6$. These are two different segments
+of the released orbit. Measuring a refinement rate or secular phase
+shift requires common time intervals across the resolutions.
+`bin/m7_projection_segment.jl` and `bin/compare_m7_projection_segment.py`
+use the production mesh and timestep and compare accepted steps.
 
 The independent-split plane diagnostic now adds $H$ and $K$ inside the
 window. The earlier plane reader added the old field and its rate.
