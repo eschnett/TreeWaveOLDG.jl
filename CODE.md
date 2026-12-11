@@ -9779,6 +9779,255 @@ the error with an underresolved body. A fixed-radius study with several
 elements through the body would require extending the transfer's support
 enumeration.
 
+### Force accuracy at an element crossing
+
+The two prescribed tests use a periodic cube of side 6, the M7 charge
+and finite radius, the standard 1.25–2.5 window, and an element-face
+crossing at $t=1/16$. The two transverse positions in element units
+are $(0.23,0.43)$ and $(0.47,0.11)$. Translate the path and window
+together to keep the continuum problem at the particle identical.
+The outer periodic seam is outside the physical domain of dependence.
+The main series uses $P=3$, RK4 with $\Delta t=h/64$, and 17 common
+samples through $t=1/8$. Both remainder sources are active. The
+reference discretization uses the projected first source and
+$j_0=-0.16v$, $b_0=-0.16a$.
+
+**Uniform translation.** For $v=(0.12,0.16,0)$ the physical solution
+is the boosted finite profile and its translating rate, and the
+exact force vanishes. Let $U_*(t)$ be the nodal projection of the
+exact two remainders, including the momentum truncation. Using the
+linear limited wave operator $A_h$ and the two discrete loads $s_h$,
+form $R=A_h U_*+s_h-\dot U_*$ at each RK stage. Evolve two zero-data
+waves forced respectively by $(R_1,0)$ and $(0,R_2)$, and a third
+independent wave from $U_*(0)$ with the usual loads. Reading the
+force on $U_*$ measures the instantaneous representation error.
+Its vector sum with the two propagated grid forces can be compared
+directly with the total force of the third evolution.
+The diagnostic is `bin/translation_defect.jl`.
+
+**Changing the first source and the force transfer.** The representation
+and first-equation contributions motivated a paired experiment.
+Use $H_b,K_b$ computed with zero proxy jerk and zero proxy second
+derivative of acceleration as an auxiliary analytic field. It retains
+the same position, velocity and actual acceleration. Let
+$C=(I_h(H-H_b),T I_h(K-K_b))$, where $T$ truncates the momentum.
+The first source can then be assembled as
+$s_{1,b,h}+C_\pi-\dot C_\phi$. The actual derivative in this
+expression is evaluated at the RK stage. The second equation uses
+the original projected source throughout. In the force readout use
+$F_b+B_h(u+C)$, where $F_b$ is the analytic support force of the
+auxiliary field, $u=(\phi_h,\pi_h)$ and $B_h$ is the usual grid force
+pairing. This cancels the representation error of the *known increment*
+between the two analytic splits in the particle force. It requires
+no knowledge of the physical retarded force. On uniform translation
+the auxiliary split happens to be the exact local field. The accelerated
+test checks how much benefit survives when that coincidence ends.
+`bin/force_transfer_control.jl` varies the first source and readout
+independently on prescribed motion.
+
+**Absolute accelerated reference.** The centre drifts along $y$ with
+$z(t)=0.16t$ before zero and $z(t)=0.16t+0.012(1-\cos 2t)^2$ afterwards,
+up to the constant used to place the crossing. The acceleration contains
+two frequencies. The position matches the incoming line through its
+third time derivative. The physical Cauchy data are therefore exactly
+the boosted finite field and its translating momentum. Subtract the
+chosen $H,K$ from both data before projection.
+
+`bin/finite_retarded_force.jl` independently integrates the retarded
+Green function on rays from each target point inside the lab-sliced
+support,
+$\Phi(x,t)=-(4\pi)^{-1}\int d\Omega\int_0^{r_{\rm exit}}r\,
+\rho(x+r n,t-r)\,dr$. The lab time and spatial derivatives use the
+same integrals of the corresponding density derivatives. The density
+vanishes at the ray exit. Integrating the tangent-line solution with
+the same quadrature and subtracting it reduces cancellation in the
+force. That solution's exact integrated force is zero. Axial symmetry
+removes the target azimuthal integral. Translating and accelerating
+controls use the same fixed proper radius $0.001$ at every $h$.
+
+The physical force integrates the reconstructed total field. The
+driver reports the effective force with its own instantaneous boosted
+profile subtracted. Although the spatial force of that profile vanishes
+by parity, differentiating its Lorentz contraction at fixed lab
+position gives $F_C=-\tfrac12\delta m\,\gamma(v\cdot a)v$ for this
+profile. In the rest ball angular averaging gives a factor $1/3$,
+and $\int \rho\,y\cdot\nabla\Phi_0=-\tfrac12\int\rho\Phi_0
+=\tfrac32\delta m$. A direct finite-support integral of the velocity
+derivative of the boosted field verifies the expression. At the final
+sample $F_{C,y}=-3.00027486\times10^{-5}$ and the full retarded
+force is $-2.3446298775\times10^{-3}$. Subtract $F_C$ on the reference
+side to compare like forces. Adding it to the numerical force gives
+the identical error against the full physical reference.
+
+Increasing the target quadrature from 8 to 12 points per coordinate
+changed the reference force by at most $5.12\times10^{-11}$. With 12
+target points, increasing the angular order from 12 to 20 changed it
+by $1.17\times10^{-13}$ and increasing the ray radial order from 10
+to 16 by $7.87\times10^{-14}$. The two finest combined rules
+$(16,28,16)$ and $(20,36,20)$ differed by $2.21\times10^{-14}$.
+Integrating the field gradient against the density or integrating the
+field against the negative density gradient agreed in the force to
+$2.50\times10^{-14}$ on the finest rule.
+
+The table gives the largest sampled Euclidean force error over both
+face offsets. The final two columns give the largest error exactly at
+the crossing. “Adjusted” uses both the modified first source and the
+support-moment correction. The degree-five run uses the reference
+discretization with half the degree-three timestep.
+
+| Motion | $h$ | Reference $P=3$ peak | Adjusted $P=3$ peak | Reference $P=5$ peak | Reference $P=3$ crossing | Adjusted $P=3$ crossing |
+|---|---:|---:|---:|---:|---:|---:|
+| Translation | 1/2 | 7.35e-7 | 1.19e-7 | — | 2.96e-7 | 2.11e-8 |
+| Translation | 1/4 | 7.05e-7 | 9.19e-8 | — | 3.02e-7 | 6.17e-8 |
+| Translation | 1/8 | 9.32e-7 | 9.23e-8 | — | 3.67e-7 | 5.67e-8 |
+| Axial acceleration | 1/2 | 6.94e-6 | 7.46e-6 | 3.64e-6 | 6.71e-6 | 6.65e-6 |
+| Axial acceleration | 1/4 | 4.94e-6 | 4.30e-6 | 3.54e-6 | 4.30e-6 | 4.25e-6 |
+| Axial acceleration | 1/8 | 3.02e-6 | 2.57e-6 | — | 1.51e-6 | 1.69e-6 |
+
+The independent error decomposition closed to $2.28\times10^{-13}$
+in force across all translation runs. At $h=1/8$ the peaks of the
+instantaneous representation, propagated first equation, and propagated
+second equation were $6.45\times10^{-7}$, $6.45\times10^{-7}$ and
+$9.23\times10^{-8}$. Their directions and times differ. Adjusting both
+terms leaves a force close to the second contribution. At $h=1/8$ the
+larger absolute error in the trapezoidal signed work
+$\int v\cdot\delta F\,dt$ fell from $5.74\times10^{-9}$ to
+$2.37\times10^{-10}$.
+
+On axial acceleration the larger absolute signed-work error at $h=1/8$
+grew from $4.21\times10^{-9}$ to $6.68\times10^{-9}$. At $h=1/4$,
+degree five gave a crossing error of $2.28\times10^{-7}$ and a largest
+absolute work error of $1.07\times10^{-8}$, compared with
+$4.30\times10^{-6}$ and $5.39\times10^{-8}$ at degree three.
+The degree-five peak changed little between the two widths. Halving
+the degree-three step at the first offset and $h=1/4$ moved the force
+by at most $6.46\times10^{-12}$ in the reference discretization and
+$5.69\times10^{-12}$ in the adjusted one. Substituting the exact
+prescribed trajectory derivatives in the original split at this offset
+gave peak errors of $8.42\times10^{-6}$ and $4.65\times10^{-6}$ at
+$h=1/2,1/4$. The short axial test includes a wave emitted at the onset
+of the acceleration and only the early part of the two-frequency motion.
+
+**Original curved trajectory.** The 0.08-amplitude control in
+`bin/instantaneous_control.jl` has an established retarded initial-data
+prescription. Inside the past domain of dependence it uses the point
+retarded Cauchy data plus the difference of the finite and point-model
+order-three analytic Cauchy data. `bin/curved_retarded_force.jl`
+integrates the moving finite density on the cone ending at every
+target-support quadrature point. At every positive sample the entire
+source part of this cone lies after zero. The homogeneous contribution
+from the point-retarded Cauchy data vanishes there by the retarded
+solution formula. On the initial sphere only the finite-minus-point
+Cauchy correction $(g,p)$ remains. The Kirchhoff average of
+$g+t(\partial_n g+p)$ supplies its field, and the average of
+$2\partial_n g+p+t(\partial_n^2g+\partial_n p)$ its momentum.
+The code evaluates these spatial derivatives at fixed initial data
+by automatic differentiation. At zero it reads the initial force
+directly. The maximum sampled homogeneous correction to the force
+after zero was $4.97\times10^{-14}$. This establishes the initial-data
+match for this specific control.
+
+Increasing the curved target rule from 9 to 12 points in radius and
+polar angle changed the force by at most $6.86\times10^{-11}$. At target
+order 12, raising the source angular order from 16 to 22 and its radial
+order from 12 to 16 changed the force by less than $6.4\times10^{-15}$
+each. Raising the target order again to 16 changed the positive-time
+samples by at most $5.58\times10^{-15}$ and the initial sample by
+$4.48\times10^{-12}$. Seventeen samples at intervals of $1/32$ cover
+the original $t=1/4$ crossing and end at $t=1/2$.
+
+The initial curved force also exposed a precision issue. In job 635009
+translating the same trajectory by $(4,4,4)$ changed the double-precision
+force obtained from the continuum Cauchy prescription by about
+$1.16\times10^{-9}$. Subtracting the point fields near the centre is
+sensitive to roundoff in the relative coordinates. At 128-bit precision
+the two origins gave the same displayed force. Jobs 635031 and 635032
+recomputed the initial reference at that precision and obtained
+$(0.029229215015453235,0.010456365234825906,0)$ to displayed precision
+at target orders 12 and 16. Job 635036 uses exact harmonic displacements
+along the rays. Its 17 forces agreed with the local sixth-degree
+trajectory expansion in job 635032 to $1.44\times10^{-15}$. The table
+uses the exact harmonic result with the high-precision initial sample.
+
+The table gives absolute peak errors and force errors at the original
+face crossing. The exact-jet column uses the prescribed trajectory's
+known derivatives in the reference split. All other columns retain the
+harmonic proxy in $H,K$.
+
+| $h$ | Projected $P=3$ peak | Adjusted $P=3$ peak | Projected $P=5$ peak | Exact-jet $P=3$ peak | Projected $P=3$ crossing | Adjusted $P=3$ crossing |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1/2 | 3.83e-6 | 3.82e-6 | 2.84e-7 | 3.66e-6 | 3.44e-6 | 3.63e-6 |
+| 1/4 | 3.03e-7 | 1.33e-6 | 1.48e-7 | 1.83e-7 | 6.41e-8 | 6.22e-7 |
+| 1/8 | 2.96e-7 | 2.98e-7 | — | 1.79e-8 | 5.93e-8 | 2.90e-7 |
+| 1/16 | 3.70e-7 | — | — | 2.15e-9 | 1.20e-7 | — |
+
+The exact-jet peak decreased by a factor of 8.3 on the last
+halving of $h$. The projected instantaneous peak stayed near
+$3\times10^{-7}$ across the three finer widths. On the axial test the
+zero-jerk auxiliary field modestly improved the fine-grid peak. On
+this curved motion it increased the $h=1/8$ crossing error by a factor
+of 4.9, and changed the signed work error from $-3.58\times10^{-10}$
+to $-6.17\times10^{-9}$. At $h=1/4$, degree five lowered the crossing
+error to $2.39\times10^{-8}$, while the magnitude of the signed work
+error grew from $1.65\times10^{-10}$ to $2.09\times10^{-9}$. Higher
+degree improves peak accuracy in both accelerated tests on the two
+widths measured. These short controls provide no evidence for a
+uniform improvement in accumulated work, or a secular orbital error
+estimate. The coupled M7 baseline remains the production reference.
+
+**Projecting all initial support moments.** A separate test keeps the
+usual sources and force readout. `bin/force_moment_projection.jl`
+adjusts the initial nodal remainders to preserve four known continuum
+field moments, $\int\rho\phi$ and $\int\nabla\rho\,\phi$, and the
+momentum moment $\int\rho\pi$. Five local basis functions are sufficient.
+With $y=(x-z)/h$ and $b=(1-|y|^2/4)_+^4$, use $b\,y_i$ and $b$ for the
+field and $b$ for the momentum. Read each projected basis function
+with the actual force transfer to build a five-by-five moment matrix.
+Solving it for the difference between the target and the original grid
+moments gives a compact correction. On a prescribed path its subsequent
+effect is exactly the homogeneous evolution of this correction by
+linearity. Across both widths the matrix condition numbers were below
+8.2 and the largest residual in the five constraints was $4.14\times10^{-21}$
+with the 24-by-16 target rule.
+
+The corrected translation and axial initial forces were within
+$4.2\times10^{-21}$ of zero. For uniform motion at $h=1/8$ the worst
+later force was still $9.08\times10^{-7}$, compared with
+$9.32\times10^{-7}$ for the original initialization, and the crossing
+error increased from $3.67\times10^{-7}$ to $3.75\times10^{-7}$.
+For axial acceleration the peak at the same width changed from
+$3.02\times10^{-6}$ to $3.01\times10^{-6}$. For curved motion it
+increased from $2.96\times10^{-7}$ to $3.30\times10^{-7}$.
+Exact initial support moments alone do little for the subsequent
+crossing in these tests.
+
+The Slurm output and SimWatch records are under
+`/mnt/beegfs/eschnetter/claude/m7-instant/<job>/` on Symmetry. The
+translation decomposition used jobs 634856–634861. Jobs 634874–634878
+and 634908–634910 measured the axial reference. Jobs 634884–634901
+tested the changed transfer, 634920–634925 and 634942–634943 checked
+degree, timestep and exact derivatives, and 634983–634992 tested the
+constrained initial data. The curved reference used 634953–634955,
+634962–634964 and 634969. The curved transfer and degree runs were
+634956–634958 and 634965–634966. Jobs 634979 and 634980 reproduced the
+archived coarse curved force to $4.34\times10^{-20}$ and the axial
+exact-jet rerun bit for bit. Sharing the ray quadrature and initial-data
+functions in the final diagnostics reproduced the axial reference bit for
+bit, the curved reference to $4.16\times10^{-15}$ and the initial
+moment force corrections to $1.48\times10^{-18}$ (635002–635005).
+
+The following command reproduces the reductions from the job directories on Symmetry.
+
+```sh
+python3 bin/analyse_force_transfer.py /mnt/beegfs/eschnetter/claude/m7-instant \
+  --ref 634910 --translation $(seq 634856 634861) --transfer $(seq 634884 634901) \
+  --degree-five 634920 634942 634922 634943 --exact-jet 634921 634923 \
+  --timestep-pair 634892 634924 --timestep-pair 634891 634925 \
+  --initial $(seq 634983 634992) --curved-ref 635036 \
+  --curved-archive 633251 633226 633227 633250 --curved-exact-only 632115 \
+  --curved-transfer 634956 634957 634958 --curved-degree-five 634965 634966
+```
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine
