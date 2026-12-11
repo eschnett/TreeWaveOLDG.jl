@@ -1,5 +1,6 @@
 # Radial order of the split differences in the matching region ell << r << 1.
 include(joinpath(@__DIR__,"instantaneous_control.jl"))
+using LinearAlgebra: normalize
 
 function shell_errors()
     c=SVector(0.,0.,0.)
@@ -11,9 +12,21 @@ function shell_errors()
     s1,s2=TW.instant_sources((;motion,models=(m,),window=w),(tr,))
     old=ParticleSource((m,),w,(tr,))
     nominal=only(TW.nominal_state(motion.proxy,(tr,)))
+    point=TW.point_model(m)
+    delta_j=tr.ȧ-(-motion.proxy.omega2*tr.v)
+    gamma=TW.lorentz_factor(tr.v)
+    delta_B=gamma^3*TW.boost(tr.v,delta_j)
+    function point_g2(r)
+        y=TW.boost(tr.v,r)
+        R=norm(y)
+        n=y/R
+        v_n=dot(tr.v,n)
+        return m.Q/pi*R*dot(delta_B,n)*(v_n^3/24-v_n/8)
+    end
     # Equal-area directions. Use the same directions on every sphere.
     for radius in (.004,.008,.016,.032,.064,.128)
         squares=zeros(5)
+        differences=zeros(4)
         n=96
         for k in 1:n
             z=1-(2k-1)/n
@@ -29,8 +42,19 @@ function shell_errors()
             for i in eachindex(terms)
                 squares[i]+=terms[i]^2
             end
+            r=x-tr.z
+            nrest=normalize(TW.boost(tr.v,r))
+            first_source=-m.Q/(8pi)*(1-dot(tr.v,nrest)^2)*
+                         dot(gamma^2*TW.boost(tr.v,delta_j),nrest)
+            k0=-dot(tr.v,ForwardDiff.gradient(point_g2,r))-first_source
+            point_diff=TW.own_field(point,x,tr,2)-TW.val(TW.own_field(point,x,nominal,2))
+            residuals=(point_diff-point_g2(r),dh2-point_g2(r),terms[3]-k0,terms[4]-first_source)
+            for i in eachindex(residuals)
+                differences[i]+=residuals[i]^2
+            end
         end
         println(join(("shell",radius,sqrt.(squares/n)...),'\t'))
+        println(join(("leading_residual",radius,sqrt.(differences/n)...),'\t'))
     end
 end
 abspath(PROGRAM_FILE)==(@__FILE__) && shell_errors()

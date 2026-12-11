@@ -74,13 +74,16 @@ end
 # The particle crosses the y face through the box centre at exactly
 # t=1/4 on every mesh. The two splittings start with the same physical
 # data and use the same RK stages, averaging, limiter and quadrature.
-function crossing_control(hdiv,amplitude; dtdiv=1, ell=.001, truncate_first=false, scheme="both", fine_quadrature=false)
+function crossing_control(hdiv,amplitude; dtdiv=1, ell=.001, truncate_first=false, scheme="both",
+                          fine_quadrature=false, uniform=false)
     scheme in ("both","instant","exact") || throw(ArgumentError("unknown scheme $scheme"))
     dtdiv > 0 || throw(ArgumentError("dtdiv must be positive"))
     forest,L = box(hdiv,1,4.0)
     c = SVector(L/2,L/2,L/2)
-    offset = only(control_path(zero(c),amplitude).path(0.25)).z[2]
-    path = control_path(c+SVector(.031,-offset,.069),amplitude)
+    makepath(o) = uniform ? uniform_motion((o + SVector(.5,0.,0.),),(SVector(.12,.16,0.),)) :
+                            control_path(o,amplitude)
+    offset = only(makepath(zero(c)).path(0.25)).z[2]
+    path = makepath(c+SVector(.031,-offset,.069))
     m = ParticleModel(;Q=sqrt(.005),ℓ=ell,M=1.)
     w = Window(c,1.25,2.5;continuity=4)
     wx = Window(c,9.,10.;continuity=4)
@@ -92,7 +95,10 @@ function crossing_control(hdiv,amplitude; dtdiv=1, ell=.001, truncate_first=fals
         scheme in ("both",name) || continue
         wave = WaveProblem(forest,Element(Float64,3))
         p = InspiralProblem(wave,(m,),w,split; tables)
-        u = inspiral_initial_state(p;retarded=wx)
+        # Uniform translation has an exact boosted finite-density field everywhere
+        # in the causal domain of the probes. Keep the harmonic proxy as a mismatch.
+        u = inspiral_initial_state(p;retarded=uniform ? nothing : wx)
+        trajectory = uniform ? "uniform" : amplitude
         # Dyadic common output times and the crossing time are exact.
         dt = 1/(32*hdiv*dtdiv)
         integ = inspiral_integrator(p,u,0.,.5;dt)
@@ -105,16 +111,17 @@ function crossing_control(hdiv,amplitude; dtdiv=1, ell=.001, truncate_first=fals
                 analytic = split isa Prescribed ? own_force(m,tr,rule)[1] :
                            TW.instant_analytic_force(p,state,1,rule)[1]
                 force = analytic+only(particle_forces(p,integ.u,t))
-                println(join(("force",amplitude,hdiv,name,t,tr.z[2]-c[2],force...),'\t'))
+                println(join(("force",trajectory,hdiv,name,t,tr.z[2]-c[2],force...),'\t'))
                 for (i,x) in enumerate((c+SVector(.37,.26,.13),c+SVector(1.72,.15,.18)))
-                    ref = retarded_field(path.path,1,m.Q,x,t)
+                    ref = uniform ? (particle_field(m,x,tr),particle_rate(m,x,tr)) :
+                                    retarded_field(path.path,1,m.Q,x,t)
                     G = particle_field(m,x,j)
                     for var in 1:2
                         A = split isa Prescribed ?
                             (var==1 ? particle_field(m,x,tr) : particle_rate(m,x,tr)) :
                             (var==1 ? TW.val(G) : TW.part(G))
                         field = reconstruct(wave,p.tables,field_state(integ.u,p),x;var)+w(x)*A
-                        println(join(("field",amplitude,hdiv,name,t,i,var,field,ref[var]),'\t'))
+                        println(join(("field",trajectory,hdiv,name,t,i,var,field,ref[var]),'\t'))
                     end
                 end
                 flush(stdout)
@@ -130,7 +137,7 @@ if abspath(PROGRAM_FILE)==(@__FILE__)
         crossing_control(parse(Int,option("hdiv","4")),parse(Float64,option("amplitude","0.08"));
                          dtdiv=parse(Int,option("dtdiv","1")), ell=parse(Float64,option("ell",".001")),
                          truncate_first="--truncate-first" in ARGS, scheme=option("scheme","both"),
-                         fine_quadrature="--fine-quadrature" in ARGS)
+                         fine_quadrature="--fine-quadrature" in ARGS, uniform="--uniform" in ARGS)
     else
         source_control()
     end
