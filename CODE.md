@@ -9401,6 +9401,8 @@ The fitted eccentricity is $1.006\times10^{-5}$, compared with the
 published $d/4$ value $1.029\times10^{-5}$. All fifth-period retarded
 extraction windows extend beyond the final sample.
 
+<!-- m7-instant-e9f3e07-final-comparison -->
+
 #### Leading errors in the instantaneous split
 
 Write $g=H_e-H$ and $k=K_e-K$, with subscript $e$ denoting the

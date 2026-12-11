@@ -53,7 +53,30 @@ def table(heading, columns, rows):
     print()
 
 
-def format_report(old,new):
+def compare_phase(path):
+    values = {}
+    for line in path.read_text().splitlines():
+        if line.startswith("reference\t"):
+            continue
+        reference,h,n,peak,endpoint = line.split()
+        key = reference,int(h),int(n)
+        if key in values:
+            raise ValueError(f"Duplicate phase comparison {key}")
+        values[key],_ = checked((peak,endpoint))
+    expected = {("full",h,n) for h in (4,6,8) for n in range(1,6)}
+    matched = {("matched-past",8,n) for n in (1,2)}
+    if set(values) != expected | matched:
+        raise ValueError(f"Unexpected reference coverage in {path}")
+    print("The $d/4$ and $d/6$ references use the same initial past. At $d/8$ "
+          "the complete historical reference uses the earlier past, and the "
+          "matched-past reference covers the first two periods.\n")
+    table("Maximum absolute old-to-new phase difference in radians",
+          ["Period","Matched $d/4$","Matched $d/6$","Historical $d/8$","Matched $d/8$"],
+          ([n,*(values["full",h,n] for h in (4,6,8)),values.get(("matched-past",8,n),"—")]
+           for n in range(1,6)))
+
+
+def format_report(old,new,phase_file):
     widths, ns = (4,6,8), range(1,6)
     op,oe,oph = read_report(old)
     np,ne,nph = read_report(new)
@@ -68,6 +91,8 @@ def format_report(old,new):
     table("Maximum interresolution phase difference in radians",
           ["Period","M7 $d/4,d/6$","Instantaneous $d/4,d/6$","M7 $d/6,d/8$","Instantaneous $d/6,d/8$"],
           ([n,oph[n][0],nph[n][0],oph[n][1],nph[n][1]] for n in ns))
+    if phase_file:
+        compare_phase(phase_file)
     print("Each flux cell gives the published M7 value followed by the instantaneous value. "
           "The emission window is shifted by the extraction radius.\n")
     table("Retarded flux divided by the orbital energy loss, less one",
@@ -81,5 +106,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("published",type=Path)
     parser.add_argument("instantaneous",type=Path)
+    parser.add_argument("--phase",type=Path,help="compare_m7_phase.jl output including its matched d/8 reference")
     args = parser.parse_args()
-    format_report(args.published,args.instantaneous)
+    format_report(args.published,args.instantaneous,args.phase)
