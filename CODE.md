@@ -9385,6 +9385,9 @@ The first $d/6$ allocation saved step 9454 at $t=49.23958333$ before
 a SIGBUS during process exit. The first $d/8$ allocation stopped at
 step 8952 and $t=34.96875$ with a checkpoint on each of its four ranks.
 The continuations were submitted as Trillium jobs 3081510 and 3081498.
+Both were cancelled while pending on December 11 to work on force
+accuracy. The supervisor was stopped, and the restart files for both
+resolutions were verified in the original study.
 The serial continuation points to a private installation of the original
 Julia 1.13.4, after the site's default switched to 1.13.5. The MPI
 wrapper already named its 1.13.4 executable explicitly.
