@@ -305,13 +305,15 @@ end
 # The diagonal physical inertia is a chord preconditioner. Evaluate the
 # complete residual again after every correction, including both source
 # projections for the jerk. No guesses or history from earlier stages.
-function solve_instant!(rates,base,p,u,t)
+# A restricted spatial discretization must supply the same projected grid
+# rate to the differentiated force equation and to the time integrator.
+function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!)
     dyn = p.motion.motion
     past = dyn.past.path(t)
     zv = particle_state(u,p)
     state = map((s,b) -> Trajectory(;z=s[1],v=s[2],a=b.a,ȧ=b.ȧ),zv,past)
     if dyn.onset>0 && t<=0
-        sourced_rates!(rates,base,p,state)
+        assemble_rates!(rates,base,p,state)
         return state
     end
     fu = field_state(u,p)
@@ -329,7 +331,7 @@ function solve_instant!(rates,base,p,u,t)
         geometric = jerk ? map(k -> differentiated_moments(p,fu,state,k),inds) : nothing
         for iter in 1:24
             if jerk
-                tally(() -> sourced_rates!(rates,base,p,state),dyn.scratch,:projection)
+                tally(() -> assemble_rates!(rates,base,p,state),dyn.scratch,:projection)
                 rates_at_body = map(k -> grid_moments(p,rates,state,k),inds)
                 errors = map(inds) do k
                     function equation(dt)

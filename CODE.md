@@ -172,6 +172,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [The breathing instability](#the-breathing-instability)
   - [The orbits](#the-orbits)
   - [Raising the degree near the particle](#raising-the-degree-near-the-particle)
+  - [Short coupled binary with full-window enrichment](#short-coupled-binary-with-full-window-enrichment)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -10217,6 +10218,178 @@ python3 bin/analyse_local_degree_arc.py "$root" \
 python3 bin/analyse_local_degree_arc.py "$root" --cadence=128 \
   --reference $(seq 635309 635312) --series 635313 635314 \
   --output "$root/degree-arc-reduction"
+```
+
+### Short coupled binary with full-window enrichment
+
+`bin/coupled_degree_check.jl` evolves the two particles along with the
+remainder field and momentum. The masses, charges, radius, initial separation
+and speed, inspiralling past, order-three independent split, binary predictor
+and 1.25–2.5 source window are the M7 values. This check uses a smooth hand-over
+ending at $t=1/4$ and runs to $t=1$ so the face crossings occur during free
+evolution. Its measurements of force, phase and work cover $1/4\leq t\leq1$.
+The periodic cube has side 8. A $C^6$ initial-data taper starts at radius
+2.75 and ends at 3.75 about the binary's initial centre. The code checks
+that the past cone of either finite particle stays inside the untapered
+region through the end of the experiment.
+
+The second placement translates the binary and both windows. The $y$
+offset places body 1 on the central face of the mesh at $t=1/2$ or $3/4$
+on the incoming prescribed trajectory. In the evolution its actual crossing
+is located from the adjacent accepted positions and velocities by cubic
+Hermite interpolation. The force comparison uses common observation times
+every $1/64$. It includes the nearest nominal crossing sample and records
+its measured distance to the face. Orbit and separation differences below
+are between independently evolved binaries.
+
+The total force reported below is the right-hand side of the free
+particle equation, $F_k+(I-v_k v_k^T)F_{N,k}$, with $F_{N,k}$ the
+Newtonian force. At each output the comparison takes the larger of
+the two particles' vector-norm differences. The reduction also records
+the scalar force alone.
+
+The fixed side-6 enriched cube encloses the source-window transition for
+both placements. The compact evolution interpolates its remainders to the
+common integration grid at each RK4 stage. Inside each iteration for the
+jerk, it restricts **both sourced grid rates** to the evolved polynomial
+spaces and interpolates them back before differentiating the particle force.
+The same restricted rates advance the compact state. The native cubic and
+uniform quintic runs use the original spatial operators. The matched cubic
+control applies the same integration grid and transfers as the enriched
+run with cubic fields everywhere. The force tolerance is $10^{-12}$.
+An independent centred difference of the full algebraic force equation
+displaces the grid and particle state along their actual rates. It checks
+the differentiated closure at $t=3/8,1/2,3/4,1$, including the two nominal
+crossing times.
+
+For a directly testable work balance, let $m_k=M_{0k}+Q_k$ be the effective
+mass in the force equation and $F_k$ its reconstructed scalar force after
+the analytic own-field subtraction. With the Newtonian attraction $G$, use
+
+$$
+E_{\rm mech}=\sum_k M_k(\gamma_k-1)-GM_1M_2/d,\qquad
+P_{\rm scalar}=\sum_k\left[\gamma_k^2 v_k\cdot F_k+
+(M_k-m_k)\gamma_k^3 v_k\cdot a_k\right].
+$$
+
+Contracting the unblended force equation with $\gamma_k^2 v_k$ cancels
+Newtonian work against the derivative of the potential, giving
+$\Delta E_{\rm mech}=\int P_{\rm scalar}\,dt$. The diagnostic computes the
+energy from the two endpoint states, and integrates the measured power
+using composite Simpson quadrature. The peak accumulated work difference
+uses each completed pair of quadrature intervals. The reduction also
+records the M7 velocity- and
+acceleration-corrected orbital energy. Mechanical work includes
+energy exchanged with the near field. Measuring radiated energy at
+retarded time would require longer evolution and wave extraction.
+
+The standard step is $h/32$. The fine full-window run at the first
+placement is repeated with half that step. The $h=1/6$ references use
+uniform quintic fields and quartic momenta. Each reference uses the
+same continuous initial data at the same placement as its comparison.
+Spatial differences at matched times include the feedback of field
+error into the subsequent particle trajectories. The reference is
+itself a finite-resolution solution. Translating all physical data
+relative to the mesh supplies a second comparison, since the continuum
+binary is translation invariant.
+
+The longer jobs checkpoint the compact evolved state and RK step index.
+The saved maximum algebraic residuals and iteration count are for
+reporting. Restart uses the original step sequence and recomputes the
+force closure. In jobs 635418 and 635494–635495 an uninterrupted run
+and a one-step restart gave identical printed values at the shared
+endpoint and the following step. The existing instantaneous tests
+passed all 34 assertions in Symmetry job 635479. In job 635473 both the
+grid and particle rates for native cubic agreed bit for bit with the
+package `inspiral_rhs!` at $t=0,1/4,3/8,1/2$.
+
+The table gives maximum absolute discrepancies against the uniform
+quintic $h=1/6$ evolution at the same placement. Each entry takes the
+worse of the two placements. The crossing column uses the observation
+nearest the central face. The other columns cover the free interval.
+Phase is in radians.
+
+| $h$ | Field space | Total force at crossing | Peak total force | Peak phase | Peak separation | Peak accumulated work |
+|---|---|---:|---:|---:|---:|---:|
+| 1/2 | Native cubic | 9.60e-7 | 2.19e-6 | 2.29e-7 | 6.00e-7 | 7.20e-8 |
+| 1/2 | Matched cubic | 1.25e-6 | 4.20e-6 | 5.59e-8 | 8.30e-8 | 5.05e-8 |
+| 1/2 | Full-window quintic | 4.74e-7 | 3.52e-6 | 1.87e-8 | 4.01e-8 | 2.25e-8 |
+| 1/2 | Uniform quintic | 6.35e-8 | 6.77e-7 | 1.36e-8 | 2.64e-8 | 8.76e-9 |
+| 1/4 | Native cubic | 7.67e-8 | 1.49e-7 | 2.49e-9 | 5.13e-9 | 1.69e-9 |
+| 1/4 | Matched cubic | 1.18e-7 | 7.28e-7 | 3.31e-9 | 2.74e-9 | 4.62e-9 |
+| 1/4 | Full-window quintic | 3.60e-8 | 6.88e-7 | 2.49e-10 | 4.91e-10 | 1.42e-9 |
+| 1/4 | Uniform quintic | 5.37e-9 | 2.77e-8 | 7.91e-11 | 1.29e-10 | 1.17e-10 |
+
+At $h=1/4$ full-window enrichment reduced the crossing force discrepancy
+relative to matched cubic by factors of 28.8 and 2.07 at the first and
+second placements. The orbital phase stayed within
+$2.49\times10^{-10}$ radians of the reference. Body 1 crossed
+at $t=0.500000104$ and $0.750000401$. Its distances from the face at the
+nominal samples were $2.03\times10^{-8}$ and $7.67\times10^{-8}$,
+respectively, compared with particle radius $10^{-3}$. The two translated
+uniform $h=1/6$ references differed by at most $3.51\times10^{-9}$ in
+total force and $2.32\times10^{-11}$ radians in phase.
+This measures the placement sensitivity of the reference.
+
+The largest enriched force difference occurred after the crossings.
+It reached $6.88\times10^{-7}$ at $t=0.984375$ in the first placement
+and $1.08\times10^{-7}$ at $t=1$ in the second. Native cubic had a
+smaller peak at the first placement. Uniform quintic on the same
+$h=1/4$ mesh reached only $2.77\times10^{-8}$ and $1.06\times10^{-8}$.
+This makes the low-degree exterior and its coupling to the enriched
+region candidates for a test that moves the degree interface with the
+physical source window and mesh width held fixed.
+
+The two reference values of the free-interval scalar work were both
+$-2.4831\times10^{-6}$ and differed by $5.82\times10^{-12}$. At $h=1/4$
+the enriched runs' signed work differences were $-1.42\times10^{-9}$
+and $+2.01\times10^{-12}$. Their mechanical energy changes minus
+integrated work were $+4.68\times10^{-10}$ and $-3.80\times10^{-13}$.
+Thinning the output by two changed the integrated work magnitudes by
+$7.28\times10^{-11}$ and $9.17\times10^{-12}$. The second placement's
+terminal work difference is smaller than this quadrature sensitivity.
+The enriched runs' changes in M7 corrected orbital energy differed
+from their respective references by $-7.31\times10^{-10}$ and
+$+2.92\times10^{-11}$.
+
+In the standard-step enriched runs the largest force and jerk equation
+residuals over all RK stages and both placements were, respectively,
+$9.67\times10^{-13}$ and $1.38\times10^{-12}$ across the two widths.
+The solver tests the largest component of the inertia-scaled correction.
+The reported residual is the Euclidean norm of the unscaled equation.
+Independently differencing that equation at $h=1/2$ gave worst derivative
+residuals of $7.09\times10^{-8}$, $1.77\times10^{-8}$ and
+$4.44\times10^{-9}$ for displacements $10^{-4}$, $5\times10^{-5}$
+and $2.5\times10^{-5}$. At $h=1/4$ the same sequence was
+$6.65\times10^{-10}$, $1.94\times10^{-10}$ and $1.08\times10^{-10}$.
+
+Halving the RK4 step from $1/128$ to $1/256$ at the first fine placement
+changed the measured total force by at most $2.48\times10^{-8}$,
+including $1.35\times10^{-10}$ at the crossing. The enriched peak
+relative to the finer spatial reference went from $6.88\times10^{-7}$
+to $7.09\times10^{-7}$. The peak phase difference between time steps
+was $2.08\times10^{-11}$ radians, and their terminal integrated works
+differed by $3.71\times10^{-12}$. The late force discrepancy persists
+under time refinement. The free trajectory accumulated 0.3000 radians
+in this check. A five-period phase or radiation-loss measurement requires
+a longer evolution.
+
+The Slurm wrapper is `bin/symmetry/coupled_degree.sh`. For example, the
+following arguments run the side-6 enriched cube, $h=1/4$, at the second
+placement. The reducer accepts the raw per-job directories on Symmetry
+and checks a repeated endpoint for each resumed job.
+
+```sh
+sbatch bin/symmetry/coupled_degree.sh --mode=local --hdiv=4 --offset=2
+root=/mnt/beegfs/eschnetter/claude/coupled-degree
+out="$root/reduced-dec11"
+mkdir -p "$out"
+python3 bin/analyse_coupled_degree.py "$root" \
+  --runs 635423 635424 $(seq 635427 635440) 635470 635483 635487 \
+  --references 635483 635487 \
+  --segments 635483 635484 635485 635486 --segments 635487 635488 635489 635490 \
+  --segments 635470 635471 635472 --pair 635424 635470 --pair 635483 635487 \
+  --history-dir "$out/history" --output "$out/coupled-binary-summary.tsv"
 ```
 
 ## What carried over from TreeWave, and what did not
