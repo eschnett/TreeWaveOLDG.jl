@@ -9377,6 +9377,14 @@ finiteness checks passed, and the M7 analysis recovered all five periods
 from the saved output. Here $F_R/E-1$ compares the retarded-time mean
 flux at radius $R$ to the mean energy loss over the same emission period.
 
+The first $d/6$ allocation saved step 9454 at $t=49.23958333$ before
+a SIGBUS during process exit. The first $d/8$ allocation stopped at
+step 8952 and $t=34.96875$ with a checkpoint on each of its four ranks.
+The continuations were submitted as Trillium jobs 3081510 and 3081498.
+The serial continuation points to a private installation of the original
+Julia 1.13.4, after the site's default switched to 1.13.5. The MPI
+wrapper already named its 1.13.4 executable explicitly.
+
 | Period | Instantaneous $\langle\dot d\rangle$ | Original Symmetry $d/4$ | New rate / formula − 1 | $F_4/E-1$ | $F_6/E-1$ | $F_8/E-1$ | $F_{12}/E-1$ |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | −8.217163e-5 | −8.219106e-5 | −6.67e-5 | 1.75e-4 | 5.46e-4 | 5.61e-4 | 1.95e-3 |
@@ -9388,6 +9396,333 @@ flux at radius $R$ to the mean energy loss over the same emission period.
 The fitted eccentricity is $1.006\times10^{-5}$, compared with the
 published $d/4$ value $1.029\times10^{-5}$. All fifth-period retarded
 extraction windows extend beyond the final sample.
+
+#### Leading errors in the instantaneous split
+
+Write $g=H_e-H$ and $k=K_e-K$, with subscript $e$ denoting the
+prescribed exact-jet split on the same path. The exact change in the two
+remainder variables is $(g,k)$. Substituting it in the two remainder
+equations recovers $(Dg,Dk)$. In particular, for an instantaneous
+function of $(z,v,a)$ the first source is
+$S_1=(D_0-D)H=\sum_b(j_{0b}-j_b)\cdot\partial_{a_b}H$.
+The derivative here includes the acceleration dependence of the proxy
+coefficients. Both source terms are essential for this identity.
+
+**Which term the mesh must represent.** Symmetry job 633255 used the
+two-frequency control at its crossing, with $\ell=0.001$. It measured
+angular RMS differences over 96 directions at each radius. Between
+$r=0.016$ and $r=0.032$ the order-two field difference grew from
+$4.46\times10^{-8}$ to $8.93\times10^{-8}$. The additional order-three
+piece grew from $2.34\times10^{-9}$ to $9.34\times10^{-9}$. The momentum
+difference and first source each remained nearly constant at
+$2.55\times10^{-5}$ and $2.46\times10^{-5}$, respectively. The
+second-source difference halved from $3.97\times10^{-4}$ to
+$1.98\times10^{-4}$. Here the order-two lab-slice jerk mismatch carries
+an $r f(\hat n)$ term, in addition to the order-three $r^2 f_3(\hat n)$
+term. The angular dependence matters because the force reads a gradient.
+For $\ell\ll h$, interpolation of these structures on a particle element
+can give force errors of orders $h^0$ and $h^1$, respectively. Schematically, the corresponding
+force terms scale as $Q^2 C_j (j-j_0)$ and $Q^2 h C_b (b-b_0)$, with
+angular and velocity dependence in the coefficients and mixed terms
+at order three. Keeping the actual acceleration removes the independent
+order-one dipole error proportional to self-inertia. A first uncancelled
+$r^3$ field term would instead give a local $O(h^2)$ gradient error. These
+are local scalings for an unresolved body. The fixed-width body is
+regularized inside its support. The current force transfer assumes
+$2\ell<h$ and would need to integrate over more elements to test a
+fully resolved core at fixed $\ell$. A point-charge retarded field is an
+off-body reference. Comparing the two splits at fixed $\ell$ cancels the
+choice of finite-body model from the continuum comparison.
+
+The angular coefficient can be read from the exterior order-two
+lab-slice polynomial. Let $y=\Lambda(v)(x-z)$, $R=|y|$,
+$n=y/R$, $s=v\cdot n$, $\delta j=j-j_0$ and
+$\delta B=\gamma^3\Lambda(v)\delta j$. Where $W=1$ the leading
+field difference for $\ell\ll R$ is
+
+$$
+g_2=\frac{Q R}{\pi}(\delta B\cdot n)
+               \left(\frac{s^3}{24}-\frac{s}{8}\right).
+$$
+
+The order-two rest-frame term depends only on acceleration and
+cancels. The two pieces displayed here come from the exterior
+$(v\cdot y)(B\cdot y)/R$ and $(v\cdot y)^3(B\cdot y)/R^3$
+terms of the lab slice. The finite-radius corrections have additional
+powers of $\ell^2/R^2$. The leading first source is
+$S_{1,0}=-(Q/8\pi)(1-s^2)\,n\cdot\gamma^2\Lambda(v)\delta j$,
+from the acceleration derivative of the order-one field.
+Since $k=Dg-S_1$, its degree-zero part is
+$k_0=-v\cdot\nabla_x g_2-S_{1,0}$. This makes the parity of the
+leading error explicit. The field difference is even in $n$, while
+its gradient and the leading momentum difference are odd. Symmetric
+sampling about the particle can therefore suppress the leading force error.
+In job 633590 the angular RMS residual of the displayed $g_2$ against
+the point-limit order-two field was below $1.7\times10^{-20}$ on all
+six shells. With $\ell=0.001$ the residual fell from
+$1.32\times10^{-11}$ to $6.62\times10^{-12}$ when the lab radius
+doubled from 0.016 to 0.032, as the first $O(\ell^2/R)$ correction
+predicts. At 0.016 the RMS residuals of $k_0$ and $S_{1,0}$ against
+the complete finite-radius expressions were $9.40\times10^{-8}$ and
+$3.66\times10^{-8}$, respectively.
+
+**Readout versus evolution.** Job 633252 applied the actual force
+pairing to the nodal interpolants of $g$ and the truncated $k$, at the
+same 17 particle positions used by the evolution. Subtracting the
+analytic finite-body force of $(g,k)$ isolates the error of representing
+and reading the change of split at one instant. Its initial value matched
+the evolved comparison to $3.5\times10^{-16}$ across the four grids.
+At $h=1/8$ and $1/16$ its maximum was $1.67\times10^{-7}$ and
+$2.67\times10^{-7}$, respectively. Subtracting this vector error from
+the evolved vector error at each time left maxima of $3.89\times10^{-6}$
+and $5.51\times10^{-6}$. The larger discrepancy developed after the
+initial transformation. In the readout test the incremental order-three
+force contribution fell from $3.79\times10^{-8}$ at $1/8$ to
+$3.78\times10^{-9}$ at $1/64$. The lower-order contribution depended
+on the particle's position within the element.
+
+A separate test (633285) fixes the mesh phase as well as comparing the
+same physical time. At interior fractional coordinates $(.23,.37,.43)$
+and fixed $\ell/h=1/32$, the interpolated force error through order two
+was $1.255\times10^{-7}$ at $h=1/8$ and $1.250\times10^{-7}$ at
+$h=1/64$. The incremental order-three error fell from
+$3.00\times10^{-8}$ to $3.74\times10^{-9}$ over the same eightfold
+refinement. With $\ell=0.001$ fixed, the interior order-two error also
+changed little, from $1.259\times10^{-7}$ to $1.238\times10^{-7}$.
+Faces and edges had different coefficients. The exactly centered corner
+had strong symmetry cancellations. This frozen test demonstrates the
+underresolved $h^0$ and $h^1$ terms without fitting a slope to different
+particle positions.
+
+**First-equation projection.** Let $P$ be support-split source projection
+followed by shared-node averaging, and $T$ the element projector onto
+the momentum space. The production snapshot uses
+$\dot\phi_h=\pi_h+P S_1$, with $T\pi_h=\pi_h$. Its highest field modes
+therefore integrate $(1-T)P S_1$. Projecting the source as $TP S_1$
+gives the field rate the same degree as the momentum, as described in
+[Sources and truncation](INSPIRAL.md#sources-and-truncation). The option
+`Instantaneous(motion, proxy; truncate_first=true)` applies this
+operation at every source evaluation, including inside the jerk solve.
+
+Peak two-frequency force differences from the exact-jet control and
+the differences at the face crossing are shown below. Both columns
+in each pair use the same reference and physical data.
+
+| Element width | Baseline peak | Projected peak | Baseline crossing | Projected crossing |
+|---|---:|---:|---:|---:|
+| $1/2$ | 1.923e-6 | 4.027e-7 | 1.094e-6 | 9.081e-8 |
+| $1/4$ | 2.112e-6 | 2.588e-7 | 1.869e-6 | 1.583e-8 |
+| $1/8$ | 3.821e-6 | 2.960e-7 | 2.493e-6 | 5.960e-8 |
+
+At $h=1/4$, halving the RK4 step changed the split-force difference by
+at most $2.61\times10^{-11}$ (633228). The unfiltered peak was
+$2.11\times10^{-6}$. Increasing the far Gauss order from 6 to 9, the
+near sinh, middle, and inner orders from 48/16/24 to 64/24/36, and
+the four graded orders from 14/10/8/7 to 20/16/12/10 changed the split
+difference by at most $1.43\times10^{-14}$ (633258). The single-frequency circle has $S_1=0$ and is
+insensitive to this projection. Increasing the physical radius to $0.03125$ at fixed grid
+gave unfiltered peak split differences of $1.86\times10^{-6}$ at
+$h=1/4$ and $3.12\times10^{-6}$ at $1/8$ (633237, 633238). Changing
+the radius changes the physical finite-body problem, so each of these
+compares two splits at its own radius. The original OLDG wave analysis describes
+the one-degree difference between the field and its time derivative.
+[Miller and Schnetter, appendix D](https://arxiv.org/pdf/1604.00075#page=27)
+
+**Absolute finite-body force.** A charge in uniform translation has
+the exact boosted finite-density field $\Phi_C$, with
+$\Pi_C=-v\cdot\nabla\Phi_C$. Its self-force vanishes by reflection
+symmetry of the support integrals. Jobs 633580–633585 used
+$v=(0.12,0.16,0)$ and initialized both splits with that physical
+solution. The field probes and the moving support lie within its
+causal domain on the periodic box over $0\le t\le0.5$. The reference
+uses the exact zero jerk. The instantaneous variant deliberately uses
+$j_0=-0.16v$ although $a=j=0$, which excites the order-two error.
+Here the numbers are absolute total-force norms measured against zero.
+
+| Width | Exact-jet peak | Baseline peak | Projected peak | Baseline crossing | Projected crossing |
+|---|---:|---:|---:|---:|---:|
+| $1/2$ | 3.470e-6 | 3.417e-6 | 3.401e-6 | 3.115e-6 | 3.052e-6 |
+| $1/4$ | 1.953e-7 | 6.737e-6 | 4.969e-7 | 4.605e-6 | 4.324e-7 |
+| $1/8$ | 1.947e-8 | 3.378e-6 | 5.715e-7 | 2.961e-6 | 1.514e-7 |
+
+At $1/8$ the exact-jet force norm at the crossing was
+$9.51\times10^{-10}$. The projected instantaneous reconstruction's
+maximum errors against the boosted field at the two probes fell from
+$1.04\times10^{-5}$ to $8.35\times10^{-8}$ in $\Phi$ and from
+$1.03\times10^{-4}$ to $1.37\times10^{-6}$ in $\Pi$ over the three
+meshes. Projecting the first source reduced the absolute force error
+on both finer grids. The projected peak no longer decreased from
+$1/4$ to $1/8$. The test is available with
+`bin/instantaneous_control.jl --crossing --uniform`.
+
+**Discrete equation residual.** For a prescribed path form the nodal
+change $C_h=(I_hg,TI_hk)$, where $I_h$ samples at the field nodes.
+The discrete right-hand sides, including the stage projection, give
+the residual $f_{h,\mathrm{inst}}(u+C_h)-f_{h,e}(u)-\partial_t C_h$.
+The prescribed grid equations are affine, so choosing zero reference
+remainder gives the same residual as choosing the evolved one.
+`bin/instantaneous_split_residual.jl` differentiates the two nodal
+functions at fixed spatial position and uses the production source
+rules. On the single-frequency control the volume RMS of each equation
+in a radius-0.75 ball around the particle was below $3.1\times10^{-17}$
+both before and at the crossing (633569). For the two-frequency case
+at the crossing the first-equation RMS at $h=1/8$ fell from
+$1.09\times10^{-7}$ to $4.46\times10^{-8}$ with projection. The
+second-equation RMS was $1.64\times10^{-6}$ in both cases. Applying
+the force pairing to the residual at that instant gave
+$2.12\times10^{-5}$ before projection and $3.09\times10^{-6}$ after.
+At $h=1/4$ that last diagnostic increased from $1.83\times10^{-5}$ to
+$2.63\times10^{-5}$ even as the evolved peak force difference decreased
+(633570, 633571). A pointwise residual is a forcing rate. Its
+propagation and cancellations over time enter the force error.
+
+**Binary jerk predictor.** Jobs and scripts for the alternative use the
+same evolved variables and the actual acceleration in the leading term.
+For a nonradial equal-mass binary let $s=(r\cdot u)/r^2$,
+$u_\perp=u-sr$, $g_a=a_1-a_2$,
+$B=(g_a\cdot u_\perp)/|u_\perp|^2$ and
+$L=-(g_a-Bu)\cdot r/r^2$. Assume the two coefficients of the in-plane
+acceleration $-Lr+Bu$ locally vary as $|r|^{-3}$. Differentiating that
+model gives relative jerk $J=-Lu+3Lsr+Bg_a-3Bsu$. Use $(J/2,-J/2)$
+for the two bodies. The next proxy coefficient is the chain derivative
+of the *entire instantaneous* $J(r,u,g_a)$ in the direction $(u,g_a,J)$.
+This differentiates the inferred coefficients. The predictor needs
+nonzero transverse relative velocity, and projects out any independent
+out-of-plane acceleration in its fit. Putting the solved jerk directly
+in the order-two field would bring its actual time derivative into
+$DH$. The fitted predictor keeps the differentiated force closure at
+the level of jerk.
+
+On Trillium, `bin/replay_m7_jerk.jl` compared each predictor with the
+recorded force-solve jerk at 249 common times from 16 to 31.5. The
+positions and velocities in a row are the accepted state, while its
+acceleration and jerk come from the last RK stage at the same time.
+The table gives the RMS Euclidean error per body. The simple central
+variant differentiates $-\lambda r$, adding $3\lambda sr/2$ to body
+1's baseline jerk. The point-force variants differentiate the existing
+relativistic point acceleration along the recorded velocity and
+acceleration, with the optional analytic dipole drag coefficient set to 1.
+
+| Jerk model | $d/4$ | $d/6$ | $d/8$ |
+|---|---:|---:|---:|
+| Baseline | 1.720e-5 | 1.637e-5 | 1.637e-5 |
+| Central | 6.930e-6 | 3.765e-6 | 3.829e-6 |
+| Point forces | 6.867e-6 | 3.573e-6 | 3.637e-6 |
+| Point forces with dipole drag | 6.031e-6 | 1.732e-6 | 1.839e-6 |
+| Instantaneous radial and tangential fit | 5.871e-6 | 1.274e-6 | 1.423e-6 |
+
+The fitted predictor reduced the $d/4$ RMS from $1.70\times10^{-5}$ to
+$3.00\times10^{-6}$ over $16\le t\le96$. Its maximum over that interval
+increased from $8.48\times10^{-5}$ to $9.10\times10^{-5}$. Job 633256
+tested it with the projected source inside the full binary closure.
+The independent centered-difference residual at step $2.5\times10^{-5}$
+was $7.25\times10^{-10}$ during hand-over and $7.77\times10^{-11}$
+after hand-over.
+
+On four M7 checkpoints, Trillium jobs 3081633 and 3081773 rebuilt
+the production problem and solved the force again at the accepted RK
+state. The times were 81.40625 and 90.9375 on $d/4$, and 46.15104 and
+49.23958 on $d/6$. Across both bodies the largest change from last-stage
+to accepted-state jerk was $2.11\times10^{-9}$, while the baseline
+predictor missed the accepted jerk by $1.63$ to $1.83\times10^{-5}$.
+Tightening the scaled solve tolerance from $10^{-10}$ to $10^{-12}$
+at each fixed state changed the acceleration by at most
+$9.79\times10^{-11}$ and the jerk by at most $7.91\times10^{-12}$.
+At these four times the predictor dominated both the stage-sampling
+and force-solve errors. The phase comparison measures their cumulative
+effect together with the spatial and time integration errors.
+
+**Total force on the prescribed M7 past.** A second binary control uses
+the M7 inspiralling past for both bodies, shifts the orbit so that body
+1 crosses an element face at $t=1/4$, and evolves from 0 to 0.5 on the
+periodic control box. All variants start from the same physical retarded
+data. The force includes the grid, own field and companion field. The
+entries are maximum Euclidean differences from the exact-jet split on
+the same mesh over both bodies and 17 times. The crossing columns
+give the difference on body 1 at the crossing itself.
+
+| Alternative | Peak $d/4$ | Peak $d/6$ | Crossing $d/4$ | Crossing $d/6$ |
+|---|---:|---:|---:|---:|
+| Baseline | 3.628e-9 | 2.004e-9 | 2.794e-9 | 7.621e-10 |
+| Project first source | 3.057e-10 | 1.126e-10 | 1.215e-10 | 3.148e-11 |
+| Change jerk predictor | 3.065e-11 | 1.684e-11 | 2.339e-11 | 6.561e-12 |
+| Both changes | 2.578e-12 | 9.686e-13 | 9.648e-13 | 4.181e-13 |
+
+The prescribed predictor gap peaked at $1.617\times10^{-5}$ with the
+baseline and $1.368\times10^{-7}$ with the relative force fit. The
+corresponding peak errors in $b_0$ were $6.414\times10^{-6}$ and
+$1.096\times10^{-7}$ against the known second derivative of acceleration. These
+same-path comparisons isolate the discretization's response to changing
+the split. The cross-resolution comparison below measures a further
+contribution to the error in the physical force. The implemented
+options for the dynamic driver are `--instantaneous --truncate-first`
+and `--instantaneous --relative-proxy`, independently or together.
+The log label records both choices and restart checks require matching
+arguments. Symmetry jobs 633242, 633243, 633273 and 633274 ran the four
+comparisons with `bin/instantaneous_binary_accuracy.jl`.
+
+Refining the mesh changes the physical force even when the split is
+held fixed. In job 633565 the peak $d/4$ to $d/6$ changes were
+$1.17143\times10^{-7}$ for the exact-jet control,
+$1.14935\times10^{-7}$ for the baseline and $1.17143\times10^{-7}$
+with both changes. At the crossing the exact-jet refinement difference
+on body 1 was $5.74\times10^{-8}$ radially and $2.70\times10^{-9}$
+tangentially. The measured split sensitivity is smaller than this
+common mesh dependence, even for the baseline. The signed trapezoidal
+integral of $\sum_b v_b\cdot(F_b-F_{b,e})$ over the 17 samples at
+$d/6$ was $5.65\times10^{-12}$ for the baseline and
+$-5.44\times10^{-14}$ with both changes.
+`bin/compare_binary_forces.jl` uses the prescribed velocities for
+this scalar-force diagnostic. The orbital energy and retarded flux
+balance in the released binary are measured separately.
+
+**Orbital sensitivity.** The first complete radial period of the
+unmodified instantaneous M7 runs had maximum matched-past phase shifts
+against the original Trillium runs of $5.34\times10^{-6}$,
+$6.24\times10^{-7}$ and $7.98\times10^{-7}$ rad at $d/4,d/6,d/8$.
+The new interresolution maxima were $1.84\times10^{-6}$ and
+$8.22\times10^{-8}$ rad, compared with $5.9\times10^{-6}$ and
+$1.9\times10^{-7}$ rad in the published first period. The mean shrinkage rates were
+$-8.217163\times10^{-5}$, $-8.217270\times10^{-5}$ and
+$-8.216962\times10^{-5}$. The sign and size of the successive changes
+provide no stable order estimate from this period.
+
+The five $d/4$ matched-past phase maxima by period were
+$(5.34,9.95,13.69,17.07,20.41)\times10^{-6}$ rad. At $d/6$ the
+second-period maximum was $2.28\times10^{-6}$ rad and the mean shrinkage
+rate was $-8.238497\times10^{-5}$. The first-period $d/6$ flux-to-loss
+residuals at $R=4,6,8,12$ were $5.47\times10^{-5}$,
+$2.05\times10^{-4}$, $2.63\times10^{-4}$ and $8.32\times10^{-4}$.
+Trillium job 3081576 analyzed the first allocations with Julia 1.13.4
+and reproduced the earlier common first-period analysis byte for byte.
+
+The independent-split plane diagnostic now adds $H$ and $K$ inside the
+window. The earlier plane reader added the old field and its rate.
+The crossing measurements above reconstructed $H,K$ explicitly, and
+M7 extracted the flux outside the window at all four radii. The
+projection and plane tests passed (633254), as did the final CPU quick
+suite (633402). A short free binary using both options gave identical
+orbit, solved acceleration, jerk and flux rows across a checkpoint
+restart (633401).
+
+**Next accuracy checks.** A matched released binary with the projected
+source and each candidate predictor would test whether the prescribed
+improvement carries to secular observables. Use identical physical
+initial data and hand-over, compare phase and period-integrated work
+with the original same-past series, and examine the radial and tangential
+forces separately around crossings. Translating the inner mesh relative
+to the same orbit would test how much of the secular error comes from
+mesh phase. For an accelerated absolute force benchmark, a separately converged
+retarded integral of the moving finite density on a prescribed path
+would test errors common to both splits. It must match the initial-data
+prescription as well as the body profile. One way is to add the
+homogeneous wave with Cauchy data equal to the difference between
+the M7 initial data and the finite-density retarded solution at
+$t=0$. The force comparison would then use the same support average
+of that total field and momentum. The fixed-in-element tests measured
+the error with an underresolved body. A fixed-radius study with several
+elements through the body would require extending the transfer's support
+enumeration.
 
 ## What carried over from TreeWave, and what did not
 
