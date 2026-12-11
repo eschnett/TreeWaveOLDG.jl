@@ -9658,12 +9658,12 @@ entries are maximum Euclidean differences from the exact-jet split on
 the same mesh over both bodies and 17 times. The crossing columns
 give the difference on body 1 at the crossing itself.
 
-| Alternative | Peak $d/4$ | Peak $d/6$ | Crossing $d/4$ | Crossing $d/6$ |
-|---|---:|---:|---:|---:|
-| Baseline | 3.628e-9 | 2.004e-9 | 2.794e-9 | 7.621e-10 |
-| Project first source | 3.057e-10 | 1.126e-10 | 1.215e-10 | 3.148e-11 |
-| Change jerk predictor | 3.065e-11 | 1.684e-11 | 2.339e-11 | 6.561e-12 |
-| Both changes | 2.578e-12 | 9.686e-13 | 9.648e-13 | 4.181e-13 |
+| Alternative | Peak $d/4$ | Peak $d/6$ | Peak $d/8$ | Crossing $d/4$ | Crossing $d/6$ | Crossing $d/8$ |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 3.628e-9 | 2.004e-9 | 1.213e-9 | 2.794e-9 | 7.621e-10 | 2.317e-10 |
+| Project first source | 3.057e-10 | 1.126e-10 | 2.157e-10 | 1.215e-10 | 3.148e-11 | 5.970e-11 |
+| Change jerk predictor | 3.065e-11 | 1.684e-11 | 1.009e-11 | 2.339e-11 | 6.561e-12 | 2.202e-12 |
+| Both changes | 2.578e-12 | 9.686e-13 | 1.780e-12 | 9.648e-13 | 4.181e-13 | 6.107e-13 |
 
 The prescribed predictor gap peaked at $1.617\times10^{-5}$ with the
 baseline and $1.368\times10^{-7}$ with the relative force fit. The
@@ -9675,14 +9675,17 @@ contribution to the error in the physical force. The implemented
 options for the dynamic driver are `--instantaneous --truncate-first`
 and `--instantaneous --relative-proxy`, independently or together.
 The log label records both choices and restart checks require matching
-arguments. Symmetry jobs 633242, 633243, 633273 and 633274 ran the four
-comparisons with `bin/instantaneous_binary_accuracy.jl`.
+arguments. Symmetry jobs 633242, 633243, 633273, 633274, 633563 and
+633564 ran the comparisons with `bin/instantaneous_binary_accuracy.jl`.
 
 Refining the mesh changes the physical force even when the split is
 held fixed. In job 633565 the peak $d/4$ to $d/6$ changes were
 $1.17143\times10^{-7}$ for the exact-jet control,
 $1.14935\times10^{-7}$ for the baseline and $1.17143\times10^{-7}$
-with both changes. At the crossing the exact-jet refinement difference
+with both changes. For $d/6$ to $d/8$, job 633592 measured
+$3.25000\times10^{-8}$ for the exact-jet control,
+$3.34594\times10^{-8}$ for the baseline and $3.25000\times10^{-8}$
+with both changes. At the crossing the exact-jet $d/4$ to $d/6$ refinement difference
 on body 1 was $5.74\times10^{-8}$ radially and $2.70\times10^{-9}$
 tangentially. The measured split sensitivity is smaller than this
 common mesh dependence, even for the baseline. The signed trapezoidal
