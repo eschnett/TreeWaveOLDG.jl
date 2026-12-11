@@ -171,6 +171,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [The binary](#the-binary)
   - [The breathing instability](#the-breathing-instability)
   - [The orbits](#the-orbits)
+  - [Raising the degree near the particle](#raising-the-degree-near-the-particle)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -10026,6 +10027,196 @@ python3 bin/analyse_force_transfer.py /mnt/beegfs/eschnetter/claude/m7-instant \
   --initial $(seq 634983 634992) --curved-ref 635036 \
   --curved-archive 633251 633226 633227 633250 --curved-exact-only 632115 \
   --curved-transfer 634956 634957 634958 --curved-degree-five 634965 634966
+```
+
+### Raising the degree near the particle
+
+The longer control follows the same curved two-frequency motion and uses the
+physical Cauchy data, window, instantaneous split and finite body of the
+short test. The interval is $0\leq t\leq3$. The second mesh offset translates
+both the trajectory and the window by $(0.073,-0.053,0.041)$. A block-aligned
+cube of side 2 stays fixed at the centre of the computational box. It contains
+the particle's entire support at every observation, including face crossings.
+
+`bin/local_degree_arc.jl` evolves field degrees $P=5$ inside this cube and
+$P=3$ outside, with momentum in $Q_{P-1}$ on each element. Both remainder
+sources use the same harmonic proxy and actual derivative as the earlier
+projected-source control. The momentum and its source are projected into the
+momentum space, as is the first-equation source. Prescribing the motion
+removes errors from the orbit integrator and force closure from this test.
+
+`bin/local_degree_space.jl` interpolates each cubic field and quadratic
+momentum to degree-five Gauss–Lobatto nodes, assembles the existing wave
+operator and source, then projects the rates back using the quadrature mass
+matrix. Both traces on a face use the same quadrature grid, including where
+the polynomial degree changes. The initial projection retains all cubic
+field modes. The uniform **matched cubic** control uses these same
+transfers, quadrature, source and force readout everywhere. Comparing it
+with **local quintic** isolates the change of approximation space. The
+**native cubic** and **uniform quintic** controls use the original solver
+at the indicated degree. The compact cubic blocks store $4^3+3^3$
+values per element. Quintic blocks use the native nodal storage with
+the top momentum modes truncated. At side 8 the enriched volume fraction
+is $1/64$. Counting independent polynomial coefficients gives 4.3% more
+than the matched cubic space. The prototype still assembles on a global
+degree-five workspace.
+
+At widths $h=1/2,1/4$, the interface checks in
+`bin/check_local_degree.jl` reproduced a quadratic field within
+$2.28\times10^{-13}$ and its Laplacian through the degree interface within
+$1.31\times10^{-9}$. The low-to-high evaluation followed by mass projection
+differed from the identity by at most $2.23\times10^{-16}$ per matrix entry.
+A field of elementwise Legendre degree five and momentum of degree four
+was retained on enriched blocks and projected out of cubic blocks, with
+maximum discrepancy $8.33\times10^{-17}$. The homogeneous energy-rate
+residual, normalized by the sum of absolute terms, was below
+$2\times10^{-18}$.
+
+All four comparisons use the same 213 output times. These include
+$k/64$, the exact times at which a moving particle coordinate crosses an
+element face, and samples $1/128$ before and after each crossing. At $h=1/2$
+each offset has two crossings. At $h=1/4$ the offsets have four and three.
+The stage timestep is at most $h/32$. The crossing statistic is the largest
+$\lVert F_h-F_{\rm ref}\rVert_2$ at the crossings of that mesh and offset.
+The signed work error integrates $v\cdot(F_h-F_{\rm ref})$ by the
+trapezoidal rule on the common time grid. The independent reference uses
+the finite-body cone integral and the homogeneous initial-data correction
+above. Raising its quadrature orders from $(12,16,12)$ to $(16,22,16)$
+changed the reference by at most $6.84\times10^{-15}$ across the 19
+checked samples, including every crossing. At the original 17 times through
+$t=1/2$, the new $h=1/4$ native cubic and uniform quintic forces agreed with
+the archived runs to $1.99\times10^{-12}$ and $7.09\times10^{-10}$.
+
+The first experiment extends the original side-8 periodic box in time.
+The continuum past cone stays inside the box through $t=3$. The retarded
+Cauchy data have a jump across the periodic seam, and discrete modes
+can propagate faster than the continuum wave. Two controls separate this
+outer-data effect from changing the polynomial degree. First, move the
+seam to a box of side 12 at fixed element width and relative mesh position.
+Second, in that larger box, the smoothed control multiplies both continuum Cauchy data by a fixed
+$C^6$ radial window before any nodal momentum truncation. The window is
+one through radius 3.75 and zero beyond radius 5.8. The support radius,
+the maximum path excursion and the elapsed time sum to less than 3.75.
+Consequently the independent force reference is the same for all three
+exterior prescriptions. The source window stays at 1.25–2.5 throughout.
+
+The original side-8 box gave the following errors. Both force columns take
+the maximum over the two offsets. The last two columns keep the sign of
+the terminal work error at each offset.
+
+| $h$ | Space | Peak force error | Crossing force error | Work, offset 1 | Work, offset 2 |
+|---|---|---:|---:|---:|---:|
+| 1/2 | Native cubic | 4.63e-5 | 4.05e-6 | +1.91e-7 | −3.87e-7 |
+| 1/2 | Matched cubic | 8.79e-5 | 2.45e-5 | +1.48e-7 | −5.18e-7 |
+| 1/2 | Local quintic | 1.25e-4 | 3.72e-5 | −5.22e-7 | −2.28e-7 |
+| 1/2 | Uniform quintic | 1.41e-4 | 2.59e-5 | −4.08e-7 | +5.60e-7 |
+| 1/4 | Native cubic | 1.36e-4 | 3.14e-5 | +2.22e-6 | −8.72e-7 |
+| 1/4 | Matched cubic | 2.55e-4 | 1.80e-4 | +9.60e-7 | +1.14e-7 |
+| 1/4 | Local quintic | 3.69e-4 | 1.69e-4 | −1.42e-6 | +4.18e-7 |
+| 1/4 | Uniform quintic | 1.87e-4 | 3.94e-5 | +5.62e-7 | −4.34e-8 |
+
+At the first offset and $h=1/2$, moving the seam to side 12 reduced
+the native cubic peak from $3.49\times10^{-5}$ to $6.43\times10^{-6}$.
+The largest crossing error stayed at $3.44\times10^{-6}$. The uniform
+quintic crossing error fell from $8.54\times10^{-6}$ to
+$6.86\times10^{-7}$ in the same domain check. The fine-grid peaks in the
+side-8 box are consequently poor estimates of the intrinsic near-field
+error. In the side-8 local quintic test at $h=1/2$, doubling the enriched
+cube's side from 2 to 4 moved the crossing maximum from
+$6.69\times10^{-6}$ to $6.56\times10^{-6}$ and reversed the sign of the
+terminal work. Halving the step at fixed cube size changed the crossing
+force vector by at most $1.11\times10^{-7}$ and the terminal work by
+$2.35\times10^{-9}$.
+
+The side-12 control with smooth exterior data also compares a cube of
+side 6. It encloses the entire $1.25$–$2.5$ source-window transition at
+both offsets. It raises the degree on one eighth of the volume, which
+increases the number of independent coefficients by 34.3% over matched
+cubic and uses 35.9% of the uniform quintic coefficient count. Varying
+the cube size changes both the region resolved at higher degree and the
+position of the degree interface.
+
+| $h$ | Space | Peak error, offsets 1 / 2 | Crossing error, offsets 1 / 2 | Signed work, offsets 1 / 2 |
+|---|---|---:|---:|---:|
+| 1/2 | Native cubic | 1.04e-5 / 8.71e-6 | 3.44e-6 / 3.52e-6 | +2.34e-7 / +1.2e-7 |
+| 1/2 | Matched cubic | 7.92e-6 / 6.28e-6 | 4.54e-6 / 2.45e-6 | +2.09e-8 / −3.49e-8 |
+| 1/2 | Local quintic, side 2 | 1.04e-5 / 7.82e-6 | 4.72e-6 / 2.48e-6 | −9.37e-8 / −1.19e-7 |
+| 1/2 | Local quintic, side 6 | 1.6e-6 / 1.55e-6 | 7.05e-7 / 3.3e-7 | −9.55e-9 / −2.18e-8 |
+| 1/2 | Uniform quintic | 1.55e-6 / 1.46e-6 | 7.17e-7 / 4.43e-7 | −1.12e-8 / −2.5e-8 |
+| 1/4 | Native cubic | 7.33e-7 / 8.53e-7 | 3.68e-7 / 4.8e-7 | −5.56e-9 / −9.38e-9 |
+| 1/4 | Matched cubic | 1.42e-6 / 2.05e-6 | 7.77e-7 / 1.01e-6 | −8e-9 / −3.56e-9 |
+| 1/4 | Local quintic, side 2 | 1.99e-6 / 1.71e-6 | 1.07e-6 / 7.84e-7 | −7.16e-9 / −7.02e-10 |
+| 1/4 | Local quintic, side 6 | 3.88e-7 / 5.83e-7 | 4.84e-8 / 1.29e-7 | −8.84e-9 / −1.58e-9 |
+| 1/4 | Uniform quintic | 3.71e-7 / 5.83e-7 | 3.73e-8 / 1.29e-7 | −8.88e-9 / −1.61e-9 |
+
+The side-2 cube raised the peak force error over matched cubic at both
+coarse offsets and the first fine offset. Enclosing the source window in
+the side-6 cube reduced both peak and crossing errors at all four
+width/offset combinations. Relative to matched cubic, the crossing error
+fell by factors of 6.4 and 7.4 at $h=1/2$ and 16.0 and 7.8 at $h=1/4$.
+The side-6 peak errors were within 6% of the uniform quintic peaks in
+all four comparisons. Halving $h$ reduced the worst crossing error over
+the two offsets from $7.05\times10^{-7}$ to $1.29\times10^{-7}$ and the
+worst sampled peak from $1.60\times10^{-6}$ to $5.83\times10^{-7}$.
+Estimating asymptotic order would require more widths.
+
+The largest absolute accumulated work error reached *during* the arc
+also fell relative to both cubic controls at all four combinations.
+Endpoint cancellation changes that ranking. At the first fine offset the
+side-6 cube gave $-8.84\times10^{-9}$ at $t=3$, against
+$-8.00\times10^{-9}$ for matched cubic and $-5.56\times10^{-9}$ for
+native cubic. At the second fine offset the corresponding values were
+$-1.58\times10^{-9}$, $-3.56\times10^{-9}$ and $-9.38\times10^{-9}$.
+Full-window enrichment is the stronger force-accuracy candidate tested
+here. Its application to a moving binary and its effect on secular phase
+and energy loss still require a coupled control. The fixed-region
+prototype measures accuracy with a common fine-grid workspace. Timing a
+production mixed-degree implementation is a separate question.
+
+Doubling the sampling cadence gives 403 times, including the original
+213. Both independent reference evaluations agreed at every common
+sample to the stored precision. In the smooth side-12, side-2 enrichment
+test at $h=1/2$, offset 1, halving the RK4 step changed the terminal work
+on the old samples by $+1.36\times10^{-9}$. Adding the new work samples
+changed it by $-1.12\times10^{-9}$, giving $-9.35\times10^{-8}$.
+The side-8 uniform quintic case at $h=1/4$, offset 2, showed stronger
+cancellation. Doubling the sampling cadence moved its signed terminal
+work from $-4.34\times10^{-8}$ to $-7.65\times10^{-8}$. The denser
+quadrature accounts for $-3.32\times10^{-8}$ of this change. Small
+terminal work in the side-8 table is sensitive to the sampling of fast
+oscillations.
+
+**Reproduction on Symmetry.** The numerical experiments use
+`bin/local_degree_arc.jl`. For example, the following arguments select
+the fine run with quintic elements across the source window at the
+second mesh offset.
+
+```sh
+sbatch -J degree-window bin/symmetry/instantaneous.sh bin/local_degree_arc.jl \
+  --mode=local --halfwidth=3 --hdiv=4 --offset=2 --box=12 --smooth-outer
+```
+
+The archive is `/mnt/beegfs/eschnetter/claude/m7-instant/<job>/rows.tsv`.
+Jobs 635224–635231 and 635241–635248 cover the side-8 series.
+Jobs 635258–635259 and 635300–635301 check the interface. Jobs 635261
+and 635263–635265 enlarge the box, 635266 halves the step, and 635267
+widens the enriched cube in the original box. The smooth side-12 series
+uses 635276–635283, 635296–635297, 635334–635336 and 635342–635348.
+Jobs 635232–635235 provide the common reference and 635260 checks its
+quadrature. Jobs 635309–635312 give the reference at double output
+cadence for 635313 and 635314. The following commands regenerate the
+force and work histories.
+
+```sh
+root=/mnt/beegfs/eschnetter/claude/m7-instant
+python3 bin/analyse_local_degree_arc.py "$root" \
+  --reference $(seq 635232 635235) --check-reference 635260 \
+  --series $(seq 635224 635231) $(seq 635241 635248) 635261 $(seq 635263 635267) \
+           $(seq 635276 635283) 635296 635297 $(seq 635334 635336) $(seq 635342 635348) \
+  --pair 635224 635261 --pair 635241 635266 --output "$root/degree-arc-reduction"
+python3 bin/analyse_local_degree_arc.py "$root" --cadence=128 \
+  --reference $(seq 635309 635312) --series 635313 635314 \
+  --output "$root/degree-arc-reduction"
 ```
 
 ## What carried over from TreeWave, and what did not
