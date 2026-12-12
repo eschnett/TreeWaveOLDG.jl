@@ -4,8 +4,10 @@ include(joinpath(@__DIR__,"local_degree_arc.jl"))
 include(joinpath(@__DIR__,"local_degree_space.jl"))
 using Serialization: serialize, deserialize
 
-function coupled_check(mode,hdiv,offset; stop=1., dtdiv=1, L=8., first_sample=0,
-                       last_sample=round(Int,64stop), checkpoint_dir="", check_native=false)
+function coupled_check(mode,hdiv,offset; stop=1., dtdiv=1, L=8., halfwidth=3.,
+                       taper_start=2.75, taper_end=3.75, continuity=6,
+                       first_sample=0, last_sample=round(Int,64stop),
+                       checkpoint_dir="", checkpoint_every=0, check_native=false)
     println(stderr,"building spatial problem"); flush(stderr)
     h=1/hdiv
     degree=mode=="native3" ? 3 : 5
@@ -21,9 +23,18 @@ function coupled_check(mode,hdiv,offset; stop=1., dtdiv=1, L=8., first_sample=0,
     dyn=Dynamic((NoForce(),NoForce()),past;interaction,onset=.25,tol=1.e-12)
     motion=Instantaneous(dyn,BinaryProxy(.16);truncate_first=true)
     p=InspiralProblem(wave,models,Window(o,1.25,2.5;continuity=4),motion)
-    storage=mode in ("native3","uniform5") ? nothing : arc_storage(p,mode,hdiv;halfwidth=3.)
+    storage=mode in ("native3","uniform5") ? nothing : arc_storage(p,mode,hdiv;halfwidth)
+    if mode=="local"
+        # Blocks contain two elements per axis. Reject a requested interface
+        # that the block-centre mask would silently round to another width.
+        0 < halfwidth < L/2 || error("enrichment must fit inside the box")
+        isinteger((L/2-halfwidth)*hdiv/2) || error("interface must lie on block faces")
+        count(storage.high)==Int(halfwidth*hdiv)^3 || error("wrong enriched volume")
+    end
     retarded=Window(o,9.,10.;continuity=4)
-    cutoff=Window(o,2.75,3.75;continuity=6)
+    cutoff=Window(o,taper_start,taper_end;continuity)
+    p.window.R₂ <= cutoff.R₁ < cutoff.R₂ <= retarded.R₁ ||
+        error("initial taper must be outside the source window and inside the retarded data")
     norm(o-centre,Inf)+cutoff.R₂ < L/2 || error("initial taper touches the periodic face")
     stop+.51<cutoff.R₁ || error("initial taper would enter the force comparison")
     initial=past.path(0.)
@@ -132,7 +143,9 @@ function coupled_check(mode,hdiv,offset; stop=1., dtdiv=1, L=8., first_sample=0,
     end
     println(stderr,"integrating"); flush(stderr)
     dt=h/(32dtdiv)
-    println(join(("config",mode,hdiv,offset,stop,dt,n,L,dyn.onset,tc,o...),'\t'))
+    width=mode=="local" ? halfwidth : 0.
+    println(join(("config",mode,hdiv,offset,stop,dt,n,L,dyn.onset,tc,o...,
+                  width,taper_start,taper_end,continuity),'\t'))
     # One fixed mesh of RK steps, common dyadic observations at 1/64.
     # Match the requested maximum dt and use an integral number per sample.
     steps_per_sample=ceil(Int,(1/64)/dt)
@@ -142,11 +155,14 @@ function coupled_check(mode,hdiv,offset; stop=1., dtdiv=1, L=8., first_sample=0,
     integ=init(prob,RK4();dt=1/(64steps_per_sample),alias_u0=true,partition=:even)
     @assert integ.nsteps==nout*steps_per_sample
     0 <= first_sample <= last_sample <= nout || error("invalid sample interval")
-    signature=(;mode=String(mode),hdiv,offset,stop,dtdiv,L)
+    original=(;mode=String(mode),hdiv,offset,stop,dtdiv,L)
+    signature=(;original...,width,taper_start,taper_end,continuity)
     checkpoint(i)=joinpath(checkpoint_dir,"sample-$i.bin")
     if first_sample>0
         saved=deserialize(checkpoint(first_sample))
-        saved.signature==signature && saved.step==first_sample*steps_per_sample ||
+        old_defaults=halfwidth==3. && taper_start==2.75 && taper_end==3.75 && continuity==6
+        valid=saved.signature==signature || (old_defaults && saved.signature==original)
+        valid && saved.step==first_sample*steps_per_sample ||
             error("checkpoint parameters or step do not match")
         TW.resume_integrator!(integ,saved.u,saved.step)
         max_res.=saved.max_res
@@ -154,7 +170,8 @@ function coupled_check(mode,hdiv,offset; stop=1., dtdiv=1, L=8., first_sample=0,
     end
     for i in first_sample:last_sample
         Base.invokelatest(sample,integ.u,i/64)
-        if i==last_sample && !isempty(checkpoint_dir) && i<nout
+        periodic=checkpoint_every>0 && i>first_sample && i%checkpoint_every==0
+        if (i==last_sample || periodic) && !isempty(checkpoint_dir) && i<nout
             mkpath(checkpoint_dir)
             file=checkpoint(i)
             temporary=tempname(checkpoint_dir)
@@ -174,6 +191,12 @@ if abspath(PROGRAM_FILE)==(@__FILE__)
     stop=parse(Float64,option("stop","1"))
     coupled_check(option("mode","local"),parse(Int,option("hdiv","2")),parse(Int,option("offset","1"));
                   stop,dtdiv=parse(Int,option("dtdiv","1")),
+                  L=parse(Float64,option("box","8")),
+                  halfwidth=parse(Float64,option("halfwidth","3")),
+                  taper_start=parse(Float64,option("taper-start","2.75")),
+                  taper_end=parse(Float64,option("taper-end","3.75")),
+                  continuity=parse(Int,option("taper-continuity","6")),
+                  checkpoint_every=parse(Int,option("checkpoint-every","0")),
                   first_sample=parse(Int,option("first-sample","0")),
                   last_sample=parse(Int,option("last-sample",string(round(Int,64stop)))),
                   checkpoint_dir=option("checkpoint-dir",""),check_native="--check-native" in ARGS)

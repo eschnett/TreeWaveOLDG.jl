@@ -12,6 +12,10 @@ def joined_rows(root, jobs):
         with (root / str(job) / "rows.tsv").open() as stream:
             part = list(csv.reader(stream, delimiter="\t"))
         current, = [r for r in part if r and r[0] == "config"]
+        # A restart can span the introduction of explicit taper parameters.
+        if len(current) == 13:
+            width = "3.0" if current[1] == "local" else "0.0"
+            current = current + [width, "2.75", "3.75", "6"]
         if config is None:
             config = current
             rows.append(config)
@@ -61,7 +65,10 @@ def read_run(root, job, segments=None):
     expected = {(t, step) for t in (.375, .5, .75, 1.) for step in (1e-4, 5e-5, 2.5e-5)}
     if set(fd) != expected or not all(map(math.isfinite, fd.values())):
         raise ValueError(f"incomplete directional-derivative checks for {job}")
-    return (mode,h,offset), samples, fd, float(config[9]), float(config[7])
+    width, inner, outer, smooth = map(float, config[13:])
+    metadata = dict(box=float(config[7]), halfwidth=width, taper_start=inner,
+                    taper_end=outer, continuity=int(smooth), dt=float(config[5]))
+    return (mode,h,offset), samples, fd, float(config[9]), metadata
 
 
 def simpson(samples, stride=1):
@@ -90,8 +97,8 @@ def crossing(samples, plane):
 
 
 def compare(job, loaded, refjob, reference, history_dir=None):
-    (mode,h,offset), rows, fd, target, box = loaded
-    _, other, _, _, _ = reference
+    (mode,h,offset), rows, fd, target, geometry = loaded
+    _, other, _, _, ref_geometry = reference
     # The shortened hand-over has ended at the first included sample.
     start = 16
     s, r = rows[start:], other[start:]
@@ -108,20 +115,24 @@ def compare(job, loaded, refjob, reference, history_dir=None):
         dp = [s[k]["power"] - r[k]["power"] for k in range(i-2, i+1)]
         prefix_work.append(prefix_work[-1] + (dp[0] + 4*dp[1] + dp[2])/(3*64))
     de = s[-1]["mech"]-s[0]["mech"]
-    ct = crossing(rows,box/2)
+    ct = crossing(rows,geometry["box"]/2)
+    ref_ct = crossing(other,ref_geometry["box"]/2)
     if history_dir:
-        history_dir.mkdir(parents=True,exist_ok=True)
-        with (history_dir/f"{job}.tsv").open("w") as f:
+        history = history_dir/f"{job}.tsv"
+        history.parent.mkdir(parents=True,exist_ok=True)
+        with history.open("w") as f:
             w=csv.writer(f,delimiter="\t",lineterminator="\n")
             w.writerow(("t","scalar_force_difference","total_force_difference","phase_difference",
                         "separation_difference","power_difference"))
             for a,b,df,dtot,dp,dd in zip(s,r,force,total,phase,dist):
                 w.writerow((a["t"],df,dtot,dp,dd,a["power"]-b["power"]))
-    return dict(job=job,mode=mode,hdiv=h,offset=offset,reference=refjob,
+    return dict(job=job,mode=mode,hdiv=h,offset=offset,reference=refjob,**geometry,
                 force_peak=max(force),force_near_face=force[nearest-start],
                 total_force_peak=max(total),total_force_near_face=total[nearest-start],
-                face_sample_distance=abs(rows[nearest]["y"]-box/2),crossing_time=ct,
-                crossing_time_difference=ct-crossing(other,box/2),
+                total_force_peak_time=s[total.index(max(total))]["t"],
+                total_force_rms=math.sqrt(sum(x*x for x in total)/len(total)),
+                face_sample_distance=abs(rows[nearest]["y"]-geometry["box"]/2),
+                crossing_time=ct,crossing_time_difference=ct-ref_ct,
                 phase_peak=max(map(abs,phase)),phase_final=phase[-1],
                 separation_peak=max(map(abs,dist)),separation_final=dist[-1],
                 scalar_work=work,work_difference=prefix_work[-1],
@@ -139,15 +150,18 @@ def compare(job, loaded, refjob, reference, history_dir=None):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root",type=Path)
-    parser.add_argument("--runs",nargs="+",type=int,required=True)
-    parser.add_argument("--references",nargs="+",type=int,required=True)
+    parser.add_argument("--runs",nargs="+",required=True)
+    parser.add_argument("--references",nargs="+",required=True)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--history-dir",type=Path)
-    parser.add_argument("--pair",nargs=2,type=int,action="append",default=[],
+    parser.add_argument("--pair",nargs=2,action="append",default=[],
                         help="also report force, phase and work differences of a selected pair")
-    parser.add_argument("--segments",nargs="+",type=int,action="append",default=[],
+    parser.add_argument("--segments",nargs="+",action="append",default=[],
                         help="successive jobs of one run, identified by its first job")
     args=parser.parse_args()
+    for job in args.runs + args.references + [j for group in args.pair + args.segments for j in group]:
+        if Path(job).is_absolute() or ".." in Path(job).parts:
+            parser.error("use job directories relative to the input root")
     segments={jobs[0]:jobs for jobs in args.segments}
     jobs = set(args.runs+args.references).union(j for pair in args.pair for j in pair)
     data={j:read_run(args.root,j,segments.get(j)) for j in jobs}

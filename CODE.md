@@ -173,6 +173,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [The orbits](#the-orbits)
   - [Raising the degree near the particle](#raising-the-degree-near-the-particle)
   - [Short coupled binary with full-window enrichment](#short-coupled-binary-with-full-window-enrichment)
+  - [Moving the degree interface and the initial taper](#moving-the-degree-interface-and-the-initial-taper)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -10390,6 +10391,154 @@ python3 bin/analyse_coupled_degree.py "$root" \
   --segments 635483 635484 635485 635486 --segments 635487 635488 635489 635490 \
   --segments 635470 635471 635472 --pair 635424 635470 --pair 635483 635487 \
   --history-dir "$out/history" --output "$out/coupled-binary-summary.tsv"
+```
+
+### Moving the degree interface and the initial taper
+
+The late force discrepancy in the short coupled binary first appeared
+with a quintic cube of half-width 3 and an initial-data taper spanning
+radii 2.75–3.75. Along the coordinate axes the degree interface lay
+inside that transition. To vary these two locations independently,
+repeat the same evolution in a periodic box of side 12, keeping the
+physical source window at 1.25–2.5 throughout. The enlarged box
+preserves the positions relative to the element faces at each placement.
+The two particle positions and velocities and both compact grid
+remainders still constitute the entire evolved state.
+
+At each of $h=1/2$ and $h=1/4$ and both placements, compare quintic
+cubes of half-widths 3, 4 and 5 and uniform quintic. Cross each space
+with two taper intervals, 2.75–3.75 and 4.75–5.75, and two polynomial
+smoothness orders, $C^6$ and $C^8$. The taper multiplies both initial
+remainders before discretization. Increasing the order at fixed width
+flattens the ends and steepens the centre of the transition. Both
+native and matched cubic provide additional controls at $C^6$. Six
+more $h=1/4$ runs widen the $C^6$ taper to 3.75–5.75 at the same outer
+radius, for all three enrichment widths and both placements.
+
+The common reference for each placement uses uniform quintic at
+$h=1/6$ in the side-12 box with the $C^6$ taper at 4.75–5.75. All
+tapers are outside the continuum domain of dependence of the particles
+through $t=1$. Discrete wave modes can propagate faster, as measured in
+[Why the error outruns light](#why-the-error-outruns-light). Comparing
+the forces from two taper choices on the same mesh measures sensitivity
+to the exterior initial data directly. Comparing two widths at fixed
+taper changes the resolved exterior volume as well as the position of
+the interface.
+
+**Direct comparisons at fixed mesh width.** For each mixed space, subtract
+the total force of a uniform-quintic run with the same box, placement,
+taper and step. Take the maximum vector norm over the two particles,
+both placements and the 49 free-evolution samples. This measures the
+contribution of changing the degree in the exterior. It includes the
+effect of that change on the subsequent orbit.
+
+| $h$ | $C^6$ initial taper | Half-width 3 | Half-width 4 | Half-width 5 |
+|---|---|---:|---:|---:|
+| 1/2 | 2.75–3.75 | 3.49e-6 | 3.06e-8 | 9.77e-11 |
+| 1/2 | 4.75–5.75 | 2.70e-8 | 2.34e-8 | 2.42e-8 |
+| 1/4 | 2.75–3.75 | 7.08e-7 | 1.96e-10 | 8.26e-15 |
+| 1/4 | 4.75–5.75 | 7.37e-10 | 7.18e-11 | 5.86e-10 |
+
+At $h=1/4$ and half-width 3, enlarging the box alone changed the
+total force by at most $1.04\times10^{-9}$ relative to the side-8
+experiment. Keeping the near taper and moving the interface to 4
+reduced the difference from uniform quintic by over three orders of
+magnitude. Keeping the interface at 3 and moving the taper out reduced
+it by a factor of 961. With the far taper, the half-width 5 interface
+enters the taper again along the axes, and its peak rises relative to
+half-width 4. The effect is small at this distance. The large late
+peak depends on the combination of the nearby transition and the
+low-degree exterior. These tests vary both the initial projection and
+the subsequent evolution of that exterior.
+
+At half-width 3 with the near taper, replacing $C^6$ by $C^8$ raised
+the same-mesh peak from $3.49\times10^{-6}$ to $4.99\times10^{-6}$
+at $h=1/2$, and from $7.08\times10^{-7}$ to $1.03\times10^{-6}$ at
+$h=1/4$. Higher endpoint smoothness alone gave no improvement in these
+peaks. For the far $C^6$ taper at half-width 3 the peak difference
+in accumulated work from the same-mesh uniform run decreased from
+$2.67\times10^{-10}$ to $1.18\times10^{-12}$ on refinement.
+
+**Comparison with the finer reference.** Each entry below is the
+largest absolute difference from the corresponding $h=1/6$ reference
+over both placements. The crossing column samples the total force at
+$t=0.5$ or $0.75$ as before. Peak work uses all completed Simpson
+panels from $t=0.25$. The table uses $C^6$ tapers.
+
+| $h$ | Taper | Quintic half-width or space | Peak total force | Crossing | Peak phase (rad) | Peak accumulated work |
+|---|---|---|---:|---:|---:|---:|
+| 1/2 | 2.75–3.75 | 3 | 3.51e-6 | 4.73e-7 | 1.88e-8 | 2.26e-8 |
+| 1/2 | 2.75–3.75 | 4 | 6.56e-7 | 6.28e-8 | 1.35e-8 | 8.44e-9 |
+| 1/2 | 4.75–5.75 | 3 | 4.64e-7 | 6.60e-8 | 1.18e-8 | 5.32e-9 |
+| 1/2 | 4.75–5.75 | 4 | 4.55e-7 | 6.62e-8 | 1.17e-8 | 5.15e-9 |
+| 1/2 | 4.75–5.75 | 5 | 4.45e-7 | 6.61e-8 | 1.17e-8 | 5.08e-9 |
+| 1/2 | 4.75–5.75 | Uniform quintic | 4.49e-7 | 6.62e-8 | 1.17e-8 | 5.05e-9 |
+| 1/4 | 2.75–3.75 | 3 | 6.89e-7 | 3.60e-8 | 2.49e-10 | 1.42e-9 |
+| 1/4 | 2.75–3.75 | 4 | 2.79e-8 | 5.36e-9 | 7.91e-11 | 1.18e-10 |
+| 1/4 | 2.75–3.75 | 5 | 2.79e-8 | 5.36e-9 | 7.91e-11 | 1.17e-10 |
+| 1/4 | 3.75–5.75 | 3 | 2.00e-8 | 5.58e-9 | 8.25e-11 | 5.54e-11 |
+| 1/4 | 4.75–5.75 | 3 | 2.00e-8 | 5.58e-9 | 8.25e-11 | 5.55e-11 |
+| 1/4 | 4.75–5.75 | 4 | 1.98e-8 | 5.58e-9 | 8.23e-11 | 5.46e-11 |
+| 1/4 | 4.75–5.75 | 5 | 1.98e-8 | 5.58e-9 | 8.23e-11 | 5.41e-11 |
+| 1/4 | 4.75–5.75 | Uniform quintic | 1.98e-8 | 5.58e-9 | 8.23e-11 | 5.45e-11 |
+| 1/4 | 4.75–5.75 | Native cubic | 1.48e-7 | 7.66e-8 | 2.50e-9 | 1.70e-9 |
+| 1/4 | 4.75–5.75 | Matched cubic | 6.98e-7 | 1.18e-7 | 3.23e-9 | 4.46e-9 |
+
+At $h=1/4$ and half-width 3, moving the taper out reduced the peak
+force discrepancy by a factor of 34.5, the crossing discrepancy by
+6.45, the phase discrepancy by 3.01 and the accumulated work discrepancy
+by 25.6. At the first placement the peak moved from $t=0.984375$ to
+$0.75$, and the mechanical energy change minus integrated work fell
+from $4.69\times10^{-10}$ to $1.66\times10^{-12}$. Doubling the taper
+width at fixed outer radius 5.75 gave nearly the same results.
+
+With the far taper, the spread of the three $h=1/4$ peak force
+discrepancies was $1.5\times10^{-10}$. The two translated fine
+references themselves differed by up to $3.95\times10^{-9}$ in total
+force and $2.31\times10^{-11}$ radians in phase. The width ranking
+therefore has little support as an absolute accuracy ranking.
+Half-width 3 suffices to recover nearly the uniform-quintic accuracy
+in this short test with a distant taper. The test isolates an error
+in the small periodic control. M7's large ball uses a different
+exterior and a much longer time interval.
+
+All 88 evolutions reached $t=1$ with 65 observations and 12 independent
+directional-derivative checks each. The largest force and jerk equation
+residuals were $1.03\times10^{-12}$ and $1.42\times10^{-12}$ or less.
+The nominal crossing samples were within $1.04\times10^{-7}$ of the
+face. The worst independent derivative residual at displacement
+$2.5\times10^{-5}$ was $7.70\times10^{-9}$, $5.80\times10^{-10}$
+and $1.03\times10^{-10}$ for the three successive mesh widths.
+
+**Reproduction.** Trillium job 3101134 ran the first placement with
+the near $C^6$ taper and all three half-widths at $h=1/4$. Job 3101236
+ran both placements with the wider taper. Fir ran the remaining 37
+$h=1/4$ cases and the two $h=1/6$ references, jobs 10187271 and
+10187274. Nibi ran all 40 cases at $h=1/2$. All runs used TreeAMR 0.3.7
+with Julia 1.13.4 on Trillium and 1.13.5 on Fir and Nibi. The archived
+side-8 comparison used Julia 1.14.0-beta2 on Symmetry, so the box-size
+comparison also includes any platform differences.
+
+The archive root on Trillium is
+`/scratch/eschnett/claude/tw-coupled-dec12`. The `fir` and `nibi`
+subdirectories contain the corresponding per-job rows and job lists.
+Each case directory records the element width denominator, placement,
+space or half-width, both taper radii in hundredths and continuity
+order. For example, the following run uses half-width 4 and the far
+taper at placement 2. The analysis commands compare all side-12
+outputs against the two fine references, matching by placement.
+
+```sh
+julia --project=. -t 48,0 bin/coupled_degree_check.jl --mode=local \
+  --box=12 --hdiv=4 --offset=2 --halfwidth=4 \
+  --taper-start=4.75 --taper-end=5.75 --taper-continuity=6
+root=/scratch/eschnett/claude/tw-coupled-dec12
+reducer="$PWD/bin/analyse_coupled_degree.py"
+cd "$root"
+cases=$(find 3101134 3101236 fir nibi -name rows.tsv -printf '%h\n' | sort)
+python3 "$reducer" "$root" --runs $cases \
+  --references fir/10187271/6-1-u-475-575-6 fir/10187274/6-2-u-475-575-6 \
+  --output "$root/analysis/side12.tsv"
 ```
 
 ## What carried over from TreeWave, and what did not
