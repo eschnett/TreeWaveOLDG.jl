@@ -10541,6 +10541,146 @@ python3 "$reducer" "$root" --runs $cases \
   --output "$root/analysis/side12.tsv"
 ```
 
+### Local quintic elements on the M7 ball
+
+The one-period accuracy comparison uses the old instantaneous cubic run
+as a baseline, the relative-force predictor with the projected first
+source on the original cubic mesh, and this same split with a local
+quintic cube. The archived M7 under [The orbits](#the-orbits) is a
+separate comparison. All four start from the inspiralling past. The two
+new variants keep the original finite-body force, order-three analytic
+field, $K=D_0 H$, actual-time differentiation of both sources, and
+algebraic closure. The quintic degree applies to the grid. No extra
+analytic multipole, force correction, evolving trajectory coefficient or
+history has been added.
+
+**Spatial operator.** `bin/enriched_ball.jl` places a quintic Cartesian
+cube of half-width 3 or 4 at the origin. This version uses native cubic
+quadrature outside it, including the nested levels and curved shells.
+The periodic prototype above used quintic quadrature everywhere. On the
+ball the grid state packs the two remainders on the inner blocks, the
+two particles' positions and velocities and the two remainders on the
+active exterior blocks. The two temporary wave workspaces communicate
+before each gradient and divergence pass. The exterior's covered blocks
+never enter the integrator or checkpoint. All six faces of the inner
+brick have their ghost values replaced before each derivative.
+
+Let $P_i$ evaluate a cubic face trace at the quintic nodes on subface
+$i$, with one subface on a matching mesh and four at the first 2:1
+refinement boundary. Given the diagonal GLL face weights $W_c,W_{f,i}$
+including the physical area, the incoming cubic trace of fine data is
+
+$$
+  \sum_i W_c^{-1} P_i^T W_{f,i} f_i .
+$$
+
+Using this pair for both the field and the normal gradient makes the
+internal surface terms cancel in the discrete integration by parts.
+The adjoint preserves polynomials through degree two on the coarse
+side. The standard stage truncations retain momentum through degree four
+inside and degree two outside. At $d/6$ the width-3 interface needs
+blocks with two elements per axis. This changes the grouping of
+elements while keeping the physical element widths. The single-rank
+CPU implementation requires the analytic window and an element of
+clearance inside the enriched cube. Thus the full source projection,
+averaging, and both differentiated particle pairings use the inner
+space. At every trial jerk the two sourced inner rates include the
+wave contribution after face exchange. Only the converged rates enter
+RK4. Initial data use the same physical past on both meshes and apply
+both remainder changes before limiting. The source window remains
+$C^4$. The extraction uses the original quadrature on every sphere
+and reads each point from its active element. Even the sphere at 4
+has points inside the width-3 cube.
+
+**Diagnostics.** `--accepted-forces` solves for $a$ at the accepted
+state and records the scalar and total forces and effective mass.
+It stops before the jerk solve and leaves last-stage diagnostics
+untouched. The force components use the inward separation direction
+and the transverse component of the relative velocity, normalized.
+`bin/m7_period.jl` compares at common times and at each body's
+coordinate-face crossings from both trajectories, located with cubic
+Hermite interpolation of positions and velocities. Force values at
+those times use four-point interpolation. Differences include the
+response of the orbit. They estimate sensitivity or inter-resolution
+disagreement, not absolute continuum errors. The instantaneous baseline
+logged the grid force in the oblique basis of the inward radius,
+velocity and their cross product. Its total-force estimate inverts
+that basis and uses the logged **last-stage** acceleration in the
+analytic part. On the new runs the analysis compares that procedure
+with direct accepted-state measurements.
+
+**Short checks.** Trillium job 3101829 ran four $d/4$ cases on the
+full ball through $t=0.25$ with a shortened hand-over ending at 0.125.
+The first centre crossing is during hand-over. At fixed source window
+1.25–2.5 the force components agreed there to the precision of the
+output when moving either the degree boundary from 3 to 4 or the
+first refinement boundary from 4 to 6. The latter change leaves the
+second boundary, cube and shells fixed. Narrowing the window to
+1.125–2.25 changed the crossing components by $1.31\times10^{-9}$
+radial and $2.37\times10^{-10}$ tangential. After the short hand-over
+the peaks for that change were $1.87\times10^{-8}$ and
+$1.96\times10^{-9}$. Moving the degree boundary alone gave peaks
+$1.83\times10^{-14}$ and $4.84\times10^{-16}$ there. The maximum
+mechanical work defect over the four free segments was
+$1.47\times10^{-14}$. These early measurements cannot establish how
+the mesh interfaces affect the later orbit.
+
+**Restart and operator checks.** Trillium job 3101882 compared a
+$d/6$ width-3 run through 0.125 with a restart after step 10, while
+the hand-over was still active until 0.0625. All 1,488 non-timing
+evolution rows and the entire four-radius flux file were identical.
+`bin/check_enriched_ball.jl` checks the Laplacian of a quadratic on both
+sides of each interface, and the relative symmetry defect
+$|\langle u,\Delta v\rangle-\langle\Delta u,v\rangle|$ divided by
+the larger magnitude or one, using two fields supported in the
+Cartesian patch and the physical GLL weights. On the width-3 mesh it
+also tests the full force equation along the actual grid and particle
+rates, off the prescribed past, by a centred difference. It checks
+that the accepted-state readout returns the full solve's acceleration
+without replacing the stage diagnostics.
+
+On Trillium at $d/2$ (3102008), the worst quadratic error over both
+interfaces was $1.38\times10^{-10}$, and the largest symmetry defect
+was $2.83\times10^{-14}$. The norm of the directional derivative fell
+from $1.11\times10^{-10}$ to $2.66\times10^{-11}$ and
+$1.52\times10^{-11}$ as the displacement halved from $10^{-4}$ to
+$2.5\times10^{-5}$. The force and jerk residuals at this test state
+were $1.21\times10^{-12}$ and $2.28\times10^{-12}$. The $d/4$
+check (3102037) gave a maximum quadratic error of $5.13\times10^{-10}$,
+a symmetry defect of $2.10\times10^{-14}$ or less and derivative
+norms $1.13\times10^{-10}$, $3.63\times10^{-11}$ and
+$3.28\times10^{-11}$. The latter two are close to the scale of
+the jerk residual, $2.02\times10^{-11}$.
+
+**One-period protocol.** Use `jobs/m7_period.sh` on Trillium with the
+original serial manifest, Julia 1.13.4 and TreeAMR 0.3.3. The archived
+reference is `studies/m7-instant-e9f3e07` under
+`/scratch/eschnett/claude`. The new root is `tw-m7-period-dec12`
+beside `studies`. The cubic jobs use `--instantaneous --relative-proxy
+--truncate-first --accepted-forces`. The combined runs add
+`--degree-width=3`. Both preserve `--inspiral`, the one-orbit hand-over,
+$R_1=100$, $h/32$ steps and a 1/16 flux cadence. They run to 44, so
+even $R=12$ covers the first radial period shifted by $R$, which ends
+at 43.7471662. The archived five-period jobs stay separate. For the
+sensitivity runs use the same data to 8 and change one option at a
+time to `--degree-width=4`, `--finest=6` or `--window=1.125,2.25`.
+
+`bin/m7_period.jl ROOT REFERENCE` joins segments at their restart
+steps and checks time and extraction grids. It uses the same period
+means and four-point phase and energy interpolation as `bin/orbits.jl`.
+The separation difference divided by the exact period is a second
+estimate of the shrinkage rate. The eccentricity fit uses $\Omega_r$
+and a quadratic trend over the first period and separately over
+the interval from hand-over through 44. Both fits cover less than
+two full periods, so the secular curvature and oscillation can be
+difficult to separate. Neither should replace a five-period fit.
+The analysis outputs `period.tsv`, `work.tsv`, `differences.tsv`,
+`crossings.tsv` and `trace.tsv`. Run `gnuplot bin/m7_period.gp` in
+the output directory with the path to the script adjusted accordingly.
+The reference-only reduction in job 3102008 reproduced the published
+first-period phase difference $5.93\times10^{-6}$ rad and the
+instantaneous baseline's $1.84\times10^{-6}$ rad.
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine
