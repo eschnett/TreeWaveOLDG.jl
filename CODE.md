@@ -176,6 +176,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [Moving the degree interface and the initial taper](#moving-the-degree-interface-and-the-initial-taper)
   - [Local quintic elements on the M7 ball](#local-quintic-elements-on-the-m7-ball)
   - [One radial period with local quintic elements](#one-radial-period-with-local-quintic-elements)
+  - [Five radial periods with local quintic elements](#five-radial-periods-with-local-quintic-elements)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -10857,6 +10858,57 @@ is the preferred candidate for a longer orbital comparison. These
 data cover one radial period. They do not test accumulated phase
 drift across five periods or provide a case for an additional
 analytic force correction.
+
+### Five radial periods with local quintic elements
+
+The new series repeats [The orbits](#the-orbits) from $t=0$ to
+$96.5$ on each mesh. It uses the later inspiralling past, its
+one-orbit hand-over, $M=1$, opposite charges with $q^2=0.005$,
+$\ell=0.001$, $d_0=1$, speed $0.2$ and the 1.25–2.5 window.
+The instantaneous split uses `RelativeForceProxy`, projects the first
+source into the momentum space and raises the field degree to five
+in the cube of half-width 3. The rest of the mesh and the extraction
+radii are unchanged. The step is $h/32$, with orbit and accepted
+total force every step and sphere fluxes every $1/16$. The solver
+snapshot is `0596d6f` with the same Julia 1.13.4 and TreeAMR 0.3.3
+environment as the one-period tests.
+
+**Restart pilot.** Trillium debug job 3120433 ran the full $d/8$
+mesh with 195,067,904 active spatial nodes to step 16 both directly
+and with a stop at step 8. The non-timing diagnostic rows, joined
+flux files and serialized step-16 checkpoints were byte-identical.
+The peak Slurm MaxRSS was 82,924,152 KiB. The uninterrupted run
+averaged 5.96 s per step for steps 2–16, very early in the hand-over.
+The driver exits with code 3 at a requested stop. The pilot checked
+all three exits and completed successfully.
+
+**Production.** Use `jobs/m7_period.sh local8 8 SECONDS new 96.5
+--degree-width=3` and likewise for `local4` and `local6`, replacing
+`SECONDS` by the allocation time less 1200 s. The driver writes
+checkpoints every two hours and before reaching that budget.
+For a continuation replace `new` by the preceding job ID.
+Each job writes under `/scratch/eschnett/claude/tw-m7-five-dec14`
+in a directory named by the case and job ID, separate from both
+the original M7 and the shorter runs.
+
+**Comparison convention.** `bin/m7_five.jl` uses the mean and
+four-point interpolation conventions of `bin/orbits.jl`. For phase
+both pairs use the $d/4$ times and the order uses the signed ratio
+at the last such sample in each period. A separate column gives the
+order at the interpolated endpoint. The force differences use the
+coarser mesh of each pair and the crossing times of both meshes.
+These measure inter-resolution differences in the accepted total
+force. The published series has no corresponding accepted force
+records.
+
+The published phase series uses the three archived Symmetry runs
+together, including the circle correction to the energies already
+applied by `bin/collect_m7.py`. The new series uses the Trillium past
+at all resolutions. Each series uses its own initial radial frequency.
+The original Trillium runs provide a separate comparison with the
+same past as the new series through five periods at $d/4$ and $d/6$
+and two at $d/8$. See [the historical series](#the-orbits) and
+the discussion of the two initial rates above.
 
 ## What carried over from TreeWave, and what did not
 

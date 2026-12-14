@@ -4,8 +4,9 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=192
 # Positional arguments are run name, hdiv, checkpoint wall seconds,
-# previous job ID or new, end time (44 for the comparison, 8 for
-# sensitivities), then optional --degree-width, --finest or --window.
+# previous job ID or new, end time (96.5 for five periods, 44
+# for one, 8 for sensitivities), then --degree-width, --finest or
+# --window if needed. For five periods supply --degree-width=3.
 # Stage this beside Project.toml, the original Trillium M7 manifest,
 # src/, bin/, ext/, and SimWatch's slurm-status.sh before submitting.
 # On Fir and Nibi also request --exclusive --mem=0 and put the site
@@ -18,13 +19,22 @@ seconds=$3
 resume=$4
 endtime=$5
 shift 5
-case "$endtime" in 44|8) ;; *) echo "expected an end time of 44 or 8" >&2; exit 1 ;; esac
-dir="$SCRATCH/claude/tw-m7-period-dec12/$name/$SLURM_JOB_ID"
+case "$endtime" in
+  96.5)
+    [[ $# == 1 && $1 == --degree-width=3 && $hdiv =~ ^(4|6|8)$ ]] || {
+      echo "five periods require hdiv 4, 6 or 8 and --degree-width=3" >&2
+      exit 1
+    }
+    study=tw-m7-five-dec14 ;;
+  44|8) study=tw-m7-period-dec12 ;;
+  *) echo "expected an end time of 96.5, 44 or 8" >&2; exit 1 ;;
+esac
+dir="$SCRATCH/claude/$study/$name/$SLURM_JOB_ID"
 source bin/symmetry/simwatch.sh
 source slurm-status.sh
 simwatch_begin "$dir" "M7 $name" 1
 trap 'simwatch_terminated "$dir"; exit 143' TERM
-simwatch_stage "M7 one period $name"
+simwatch_stage "M7 $name to t=$endtime"
 export SLURM_EXPORT_ENV=ALL JULIA_EXCLUSIVE=1 OPENBLAS_NUM_THREADS=1 JULIA_PKG_OFFLINE=true
 site=trillium
 if [[ -f m7-site ]]; then read -r site < m7-site; fi
