@@ -8,6 +8,8 @@
 # sensitivities), then optional --degree-width, --finest or --window.
 # Stage this beside Project.toml, the original Trillium M7 manifest,
 # src/, bin/, ext/, and SimWatch's slurm-status.sh before submitting.
+# On Fir and Nibi also request --exclusive --mem=0 and put the site
+# name (fir or nibi) in the staged directory's m7-site file.
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
 name=$1
@@ -24,9 +26,19 @@ simwatch_begin "$dir" "M7 $name" 1
 trap 'simwatch_terminated "$dir"; exit 143' TERM
 simwatch_stage "M7 one period $name"
 export SLURM_EXPORT_ENV=ALL JULIA_EXCLUSIVE=1 OPENBLAS_NUM_THREADS=1 JULIA_PKG_OFFLINE=true
-export JULIA_DEPOT_PATH="$dir/depot:$PWD/depot:$HOME/claude/studies/m7-instant-e9f3e07/depot-default:"
+site=trillium
+if [[ -f m7-site ]]; then read -r site < m7-site; fi
+case "$site" in
+  trillium)
+    julia="$HOME/claude/m7-juliaup-1.13.4/juliaup/julia-1.13.4+0.x64.linux.gnu/bin/julia"
+    depot="$HOME/claude/studies/m7-instant-e9f3e07/depot-default" ;;
+  fir|nibi)
+    julia="$HOME/claude/julia-1.13.4-$site/bin/julia"
+    depot="$HOME/.julia" ;;
+  *) echo "Unknown site $site" >&2; exit 1 ;;
+esac
+export JULIA_DEPOT_PATH="$dir/depot:$PWD/depot:$depot:" JULIA_NUM_PRECOMPILE_TASKS=8
 mkdir -p "$dir/depot"
-julia="$HOME/claude/m7-juliaup-1.13.4/juliaup/julia-1.13.4+0.x64.linux.gnu/bin/julia"
 args=(--levels=3 --w0=4 --R1=100 --hshell=1 --rx1=200 --rx2=210 --tend="$endtime" --every=1 --inspiral --instantaneous --truncate-first --relative-proxy --accepted-forces --hdiv="$hdiv")
 if [[ $resume != new ]]; then args+=(--restart-from="$dir/../$resume/checkpoints"); fi
 printf '%s\n' "${args[@]}" "$@" > "$dir/args"

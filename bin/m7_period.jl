@@ -337,9 +337,16 @@ function compare_runs(root,study;mode="period")
             compare_period(comparisons,events,x,y,x.a,x.b;trace)
         end
         if mode=="period"
+            ref = runs["local4"]
+            if isdir(joinpath(root,"match4"))
+                # A same-site reference separates a change of machine
+                # from the three perturbations during hand-over.
+                ref = force_components(period_data("match4",joinpath(root,"match4"),8.))
+                compare_period(comparisons,events,runs["local4"],ref,0.,8.)
+            end
             for label in ("wide4","outward4","window4")
                 r = force_components(period_data(label,joinpath(root,label),8.))
-                compare_period(comparisons,events,runs["local4"],r,0.,8.)
+                compare_period(comparisons,events,ref,r,0.,8.)
             end
         end
     finally

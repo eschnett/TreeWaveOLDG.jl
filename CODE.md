@@ -174,6 +174,8 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [Raising the degree near the particle](#raising-the-degree-near-the-particle)
   - [Short coupled binary with full-window enrichment](#short-coupled-binary-with-full-window-enrichment)
   - [Moving the degree interface and the initial taper](#moving-the-degree-interface-and-the-initial-taper)
+  - [Local quintic elements on the M7 ball](#local-quintic-elements-on-the-m7-ball)
+  - [One radial period with local quintic elements](#one-radial-period-with-local-quintic-elements)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -10652,7 +10654,7 @@ norms $1.13\times10^{-10}$, $3.63\times10^{-11}$ and
 $3.28\times10^{-11}$. The latter two are close to the scale of
 the jerk residual, $2.02\times10^{-11}$.
 
-**One-period protocol.** Use `jobs/m7_period.sh` on Trillium with the
+**One-period protocol.** Use `jobs/m7_period.sh` with the
 original serial manifest, Julia 1.13.4 and TreeAMR 0.3.3. The archived
 reference is `studies/m7-instant-e9f3e07` under
 `/scratch/eschnett/claude`. The new root is `tw-m7-period-dec12`
@@ -10680,6 +10682,181 @@ the output directory with the path to the script adjusted accordingly.
 The reference-only reduction in job 3102008 reproduced the published
 first-period phase difference $5.93\times10^{-6}$ rad and the
 instantaneous baseline's $1.84\times10^{-6}$ rad.
+
+**Sensitivity through $t=8$.** The first refinement boundary at 4
+has time to send a signal to the particles, and the particles can
+still respond to the analytic window throughout. The force at
+each observation is the full unblended right-hand side, while the
+evolution is still in the standard one-orbit hand-over. These
+measurements cannot establish the size of the effect after release.
+For each change below, keep the other two settings fixed at width
+3, refinement at 4 and window 1.25–2.5. The last two force columns
+sample both trajectories' sets of 17 crossing times. Each force
+column gives the maximum absolute difference over both bodies or
+over the body crossing its face.
+
+| Change at $d/4$ | Radial | Tangential | Crossing radial | Crossing tangential | Peak phase (rad) |
+|---|---:|---:|---:|---:|---:|
+| Quintic half-width 4 | 2.16e-8 | 8.18e-9 | 1.14e-8 | 5.68e-9 | 2.06e-11 |
+| First refinement boundary at 6 | 4.40e-9 | 6.09e-9 | 1.95e-9 | 4.26e-9 | 6.97e-11 |
+| Window 1.125–2.25 | 8.18e-8 | 4.47e-8 | 3.44e-8 | 4.45e-8 | 3.95e-9 |
+
+The longer interval resolves a width dependence absent at the first
+crossing. The window variation gives the largest changes here.
+Moving both window radii also alters the taper width. This comparison
+does not isolate which radius matters or identify an optimal window.
+The standard width-3 run on Nibi (30285026) and Fir (10374512)
+gave identical sampled separations and unwrapped phases to 8. The
+peak inter-site force component difference was $2.08\times10^{-17}$.
+Nibi jobs 30278207–30278209 made the three changes in table order.
+
+**Locations.** The seven initial Trillium submissions for these longer
+runs were cancelled while pending when the corresponding cases
+started on Fir or Nibi. The Trillium verification jobs above ran.
+Fir jobs 10374513 and 10374511 are the projected relative cubic
+$d/4$ and $d/6$ runs. Jobs 10374512 and 10374510 are the width-3
+runs in that order. The projected cubic $d/6$ run checkpointed at
+step 8053, $t=41.94270833$. Fir job 10523615 resumed at that step
+and advanced the final 395 steps. Each site used the same manifest,
+numerical code from `e7bb7b6` and a full CPU node of 192 cores. For the two additional
+sites, the wrapper reads `fir` or `nibi` from the staged `m7-site`
+file. The comparison inputs on Trillium are in
+`/scratch/eschnett/claude/tw-m7-period-dec12/joined` under
+`cubic4`, `cubic6`, `local4`, `local6`, `match4`, `wide4`,
+`outward4` and `window4`. Each input subdirectory contains a
+directory per job ID with `rows.tsv`, `flux.tsv` and `args`.
+Checkpoints remain at the run site.
+
+### One radial period with local quintic elements
+
+**The main gain came from changing the local polynomial degree.**
+For the first radial period, $15.70796327$ to $31.74716621$, the
+peak $d/4$ versus $d/6$ phase difference was $3.59\times10^{-8}$ rad
+with local enrichment, compared with $1.81\times10^{-6}$ using the
+same split on cubic elements everywhere. This is a factor of 50.3.
+The two cubic instantaneous variants gave similar inter-resolution
+phase and force differences. Two mesh widths measure disagreement
+but cannot establish the convergence order or exclude a common bias.
+
+All rows use the same inspiralling Trillium past and the same
+analysis interval, including the archived rows. **Published** is the
+original M7 in [The orbits](#the-orbits), with the order-$v^4$ energy
+in the Trillium data. **Baseline** is the instantaneous cubic
+`BinaryProxy` run with unprojected first source. **Projected** uses
+`RelativeForceProxy` and projects the first source to the momentum
+degree. **Local** adds the width-3 quintic cube to Projected.
+The baseline-to-projected change tests two choices together.
+
+| Method | Mesh | Mean $\dot d$ | $\langle\dot d\rangle/\langle\dot d_c\rangle-1$ | $e$, first period | $e$, release to 44 |
+|---|---|---:|---:|---:|---:|
+| Published | $d/4$ | −8.21910442e-5 | +1.685e-4 | 1.01414e-5 | 1.01444e-5 |
+| Published | $d/6$ | −8.21735904e-5 | −4.265e-5 | 1.00811e-5 | 1.00387e-5 |
+| Baseline | $d/4$ | −8.21716319e-5 | −6.666e-5 | 9.97547e-6 | 1.00508e-5 |
+| Baseline | $d/6$ | −8.21726955e-5 | −5.365e-5 | 9.93871e-6 | 9.86007e-6 |
+| Projected | $d/4$ | −8.21771490e-5 | +5.006e-7 | 1.01085e-5 | 1.02119e-5 |
+| Projected | $d/6$ | −8.21786239e-5 | +1.850e-5 | 1.00711e-5 | 1.00220e-5 |
+| Local | $d/4$ | −8.21760243e-5 | −1.319e-5 | 1.00891e-5 | 9.99556e-6 |
+| Local | $d/6$ | −8.21760484e-5 | −1.291e-5 | 1.00841e-5 | 9.99535e-6 |
+
+The projected cubic result closest to the circular formula is the
+coarser one. Refining changes the mean by $1.47\times10^{-9}$, compared
+with $2.41\times10^{-11}$ for Local. Using the difference of interpolated
+separations at the exact period endpoints gives a Local disagreement of
+$3.93\times10^{-11}$. Both mean-rate conventions put the Local mesh
+difference well below the common offset from the circular formula.
+For Local the change of fitting interval affects the eccentricity more
+than refinement does.
+
+**Phase and total force.** The phase maximum uses the original sampled
+$d/4$ times. The signed endpoint uses interpolation at the exact end
+time. The force columns are peak absolute differences over the
+period or at crossings on either mesh (33 coarse and 49 fine events).
+The published comparison files contain orbit and flux data only.
+
+| Method | Peak phase (rad) | End phase (rad) | Peak separation | Radial | Tangential | Crossing radial | Crossing tangential |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Published | 5.934e-6 | +5.936e-6 | 1.112e-6 | — | — | — | — |
+| Baseline | 1.835e-6 | +1.695e-7 | 4.620e-7 | 2.787e-7 | 2.643e-7 | 1.265e-7 | 1.254e-7 |
+| Projected | 1.809e-6 | +1.010e-7 | 4.579e-7 | 2.775e-7 | 2.625e-7 | 1.265e-7 | 1.265e-7 |
+| Local | 3.595e-8 | +3.596e-8 | 1.319e-8 | 1.163e-8 | 1.228e-8 | 6.280e-9 | 1.122e-8 |
+
+The endpoint alone misses most of the cubic phase excursion. Relative
+to Projected, Local reduced the two peak force differences by factors
+23.9 and 21.4, and the crossing differences by 20.1 and 11.3. Its
+tangential crossing difference remains nearly as large as its peak
+over all times. At fixed resolution the maximum phase difference
+between Local and Published was $5.08\times10^{-6}$ rad at $d/4$
+and $8.21\times10^{-7}$ at $d/6$. The largest discrepancy between
+the baseline-style force estimate and direct accepted forces on
+any of the four new datasets was $2.19\times10^{-10}$. This checks
+the estimator on the new runs only.
+
+**Retarded flux.** Each flux column is mean outward flux divided by
+mean orbital energy loss minus one, on the same interval shifted by
+$R$. The energy uses the original last-stage jet convention. Each
+joined new run has 705 flux rows, including $t=0$ and 44.
+
+| Method | Mesh | Mean loss | $R=4$ | $R=6$ | $R=8$ | $R=12$ |
+|---|---|---:|---:|---:|---:|---:|
+| Published | $d/4$ | 3.298977e-6 | 6.17e-5 | 4.39e-4 | 4.65e-4 | 1.83e-3 |
+| Published | $d/6$ | 3.298653e-6 | 1.20e-4 | 2.70e-4 | 3.28e-4 | 8.95e-4 |
+| Baseline | $d/4$ | 3.298587e-6 | 1.75e-4 | 5.46e-4 | 5.61e-4 | 1.95e-3 |
+| Baseline | $d/6$ | 3.298853e-6 | 5.47e-5 | 2.05e-4 | 2.63e-4 | 8.32e-4 |
+| Projected | $d/4$ | 3.298531e-6 | 1.92e-4 | 5.63e-4 | 5.77e-4 | 1.97e-3 |
+| Projected | $d/6$ | 3.298810e-6 | 6.76e-5 | 2.18e-4 | 2.76e-4 | 8.45e-4 |
+| Local | $d/4$ | 3.298705e-6 | 9.20e-5 | 5.10e-4 | 5.25e-4 | 1.92e-3 |
+| Local | $d/6$ | 3.298754e-6 | 2.38e-5 | 2.35e-4 | 2.93e-4 | 8.62e-4 |
+
+Local improves the innermost balance relative to both instantaneous
+cubic runs. At $d/6$ the residuals at 6, 8 and 12 are slightly larger.
+The coarser exterior and extraction are unchanged there. To distinguish
+errors in outgoing waves from the orbital energy approximation, a
+useful control would compare those same spheres with retarded fields
+for the prescribed inspiralling past on a finer exterior.
+
+**Work and cost.** The mechanical check integrates the scalar power
+above, using accepted-state forces and masses on complete Simpson
+panels inside the free period. Peak absolute discrepancies were
+$3.14\times10^{-10}$ and $6.45\times10^{-11}$ for Projected, and
+$5.19\times10^{-11}$ and $5.06\times10^{-11}$ for Local. The latter
+barely changed under refinement. The largest free-stage force-equation
+residual recomputed at accepted states was $1.24\times10^{-11}$ or
+less. This work test is independent of the flux balance.
+
+| Method | Mesh | Active spatial nodes | Steps to 44 | Step time sum (h) | Fir allocation time |
+|---|---|---:|---:|---:|---:|
+| Baseline | $d/4$ | 38,797,312 | 5,632 | 8.07 | — |
+| Baseline | $d/6$ | 93,782,016 | 8,448 | 20.89 | — |
+| Projected | $d/4$ | 38,797,312 | 5,632 | 8.69 | 8 h 48 min |
+| Projected | $d/6$ | 93,782,016 | 8,448 | 24.79 | 25 h 11 min |
+| Local | $d/4$ | 40,898,560 | 5,632 | 7.23 | 7 h 21 min |
+| Local | $d/6$ | 100,873,728 | 8,448 | 20.30 | 20 h 33 min |
+
+The sum of `step_seconds` excludes setup, reporting, extraction and
+checkpoint writes. The allocation times include these costs and the
+second $d/6$ cubic allocation. The baseline ran on Trillium. On Fir
+the Local step sums were 17% and 18% smaller than Projected. Local
+repeats the trial source projections and limiters on the inner grid
+only. These are single runtimes, without a repeat timing study.
+
+Trillium analysis job 3120323 joined and checked the runs. From the
+repository root, its numerical reduction can be repeated as follows.
+
+```sh
+src=$PWD
+base=/scratch/eschnett/claude/tw-m7-period-dec12
+mkdir -p "$base/reanalysis"
+cd "$base/reanalysis"
+julia --project="$src" -t 192,0 "$src/bin/m7_period.jl" "$base/joined" \
+  /scratch/eschnett/claude/studies/m7-instant-e9f3e07 period
+gnuplot "$src/bin/m7_period.gp"
+```
+
+The width-3 enriched method with the standard 1.25–2.5 window
+is the preferred candidate for a longer orbital comparison. These
+data cover one radial period. They do not test accumulated phase
+drift across five periods or provide a case for an additional
+analytic force correction.
 
 ## What carried over from TreeWave, and what did not
 
