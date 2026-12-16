@@ -3998,4 +3998,14 @@ force's take-over, for M6b to take.
   `2.8·10⁻¹²` and `3.9·10⁻¹²` in the norm, and the tests hold them to a
   device's `Float64` bound, `sqrt(eps)` in the norm. No other assertion
   changed. CI restores and saves PoCL's kernel cache (`~/.cache/pocl`),
-  as TreeAMR's does.
+  as TreeAMR's does. The quick tier then passed, but its MPI test took
+  353 s where it had taken 47: `mpi_case` called each case's closure
+  directly, so the first pass of `mpi_cases` compiled every case of every
+  mode, the balls, the particles and the binary that the quick mode never
+  runs, and under KernelAbstractions 0.10 that took 506 s in one process,
+  99.7 % of it compilation. Each case, and the ball's setup, is now called
+  through `invokelatest`, and the first pass takes 29 s. The gate's CPU
+  half could not run on Trillium: there PoCL offers no CPU device on a
+  compute node, likely because `/home`, where it keeps `~/.cache/pocl`, is
+  read-only there (job 3138203, every kernel failing with "type Nothing
+  has no field `max_compute_units`"); it ran on Nibi instead.

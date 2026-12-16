@@ -2012,7 +2012,13 @@ binary takes about two minutes on the laptop, nearly all compilation;
 with the binary it took 12 minutes alone on a Symmetry AMD node at four
 threads (job 607833), most of it three ranks compiling the solve on
 nested dual numbers, and more than half an hour on GitHub's macOS
-runner, which killed it at its deadline ("Tests").
+runner, which killed it at its deadline ("Tests"). Each case is called
+through `invokelatest`, and the ball's setup with it, so that a mode
+compiles only the cases it runs: called directly, the first pass
+compiled every case of every mode, and under KernelAbstractions 0.10
+the quick mode's first pass took 506 s in one process on the laptop,
+99.7 % of it compilation, against 29 s so ([The CPU is a device
+too](#the-cpu-is-a-device-too)).
 
 **What is a rank's and what is the mesh's.** Over a distributed forest
 every block index, `nblocks(fs)`, `block_origins`, the state vector and
