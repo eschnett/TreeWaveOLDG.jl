@@ -116,10 +116,13 @@ function measure(hdiv, rnear, order, reps, offgrid)
     all(x -> within(x, m₁, tr₁), xsᵢ) || error("a point meant inside the particle is not")
     ρ(x) = particle_density(m₁, x, tr₁.z, tr₁.v)
     ∇ρ(x) = ForwardDiff.gradient(ρ, x)
+    # The fold's function captures the element, not the problem: it runs
+    # in a kernel, whose arguments are bits (on the CPU too from TreeAMR 0.4).
+    el = p.element
     fold() = (du .= 0;
               project_source!(du, p, t, ρ, particles[1:1]; ball=(tr₁.z, 2m₁.ℓ),
                               factor=1.0, var=1, rnear=rnear, scratch=scratch);
-              mesh_fold((acc, pt) -> acc + node_weight(pt.I, pt.h, p.element, Val(3)) *
+              mesh_fold((acc, pt) -> acc + node_weight(pt.I, pt.h, el, Val(3)) *
                                            pt.u[1], +, 0.0, p.fs, du .* u; vars=1))
     nodes = length(u) ÷ 2
     rhs = best(() -> wave_rhs!(du, u, p, 0.0), reps)

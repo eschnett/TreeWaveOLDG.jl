@@ -103,7 +103,11 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
         # The device's far rule launches over a list of the far elements;
         # the CPU's over the ball's blocks. Guards against the list missing
         # an element or the two evaluating other points; run on the CPU,
-        # where both run, and on the device against the host.
+        # where both run, and on the device against the host. Both are
+        # kernels, which from TreeAMR 0.4 PoCL compiles on the CPU too,
+        # fusing multiply-adds as it does each, so on the CPU they agree to
+        # a device's bound rather than to the bit (measured: 2.8e-12 in the
+        # norm).
         P, E, L = 3, 4, 5.0
         forest = wave_forest(Float64, Val(3), P, E; roots=5, L=L)
         c = TreeWaveOLDG.SVector(L / 2, L / 2, L / 2)
@@ -129,7 +133,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
             return Array(du)
         end
         host = far(CPU(), false)
-        @test far(CPU(), true) == host
+        @test device_close_arrays(far(CPU(), true), host, Float64)
         @test norm(host) > 0
         if DEVICE_FLOAT64
             @test device_close_arrays(far(DEVICE, true), host, Float64)
@@ -140,10 +144,11 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
         # A device runs the graded rule as it runs the far rule, the source
         # at every point and then the contraction, where the host visits
         # the points recursively (`tensor_rule`). Guards against the two
-        # taking other points, products or orders: the kernels on the CPU
-        # must be the host rule to the bit, and on a device with `Float64`
-        # the host's to `sqrt(eps)`. Two particles, so that every band has
-        # elements.
+        # taking other points, products or orders: the kernels must be the
+        # host's to `sqrt(eps)`, on the CPU too, where PoCL compiles them
+        # from TreeAMR 0.4 with its own math library and fused multiply-adds
+        # (measured: 3.9e-12 in the norm; to the bit before). Two
+        # particles, so that every band has elements.
         P, E, L = 3, 4, 5.0
         SV = TreeWaveOLDG.SVector
         forest = wave_forest(Float64, Val(3), P, E; roots=5, L=L)
@@ -174,7 +179,7 @@ device_close_arrays(dev, host, ::Type{T}) where {T} =
         host, plan = graded(CPU(), false)
         @test all(!isempty, plan.graded)
         @test norm(host) > 0
-        @test graded(CPU(), true)[1] == host
+        @test device_close_arrays(graded(CPU(), true)[1], host, Float64)
         if DEVICE_FLOAT64
             @test device_close_arrays(graded(DEVICE, false)[1], host, Float64)
         end

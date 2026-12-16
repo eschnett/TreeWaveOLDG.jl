@@ -104,7 +104,9 @@ The exact solution at time `t` as an `(x, var) -> value` callback, in
 type `T`. The box is periodic, so it sums the radial profile over the
 periodic images of the source out to the reference's `rmax`; a ring
 reaches the corners of the box, where the nearest image is as far away as
-the source. The profile is interpolated linearly in `r`.
+the source. The profile is interpolated linearly in `r`. It reads the
+table from host arrays, so it is a [`HostCallback`](@ref), which
+[`fill_at_nodes!`](@ref) evaluates on the host.
 """
 function blast_exact(::Type{T}, ref, t) where {T}
     tab = blast_radial_table(ref, tofloat64(t))
@@ -112,7 +114,7 @@ function blast_exact(::Type{T}, ref, t) where {T}
     L, rmax, dr = T(ref.L), T(ref.rmax), T(ref.dr)
     x₀ = map(T, ref.x₀)
     nimages = ceil(Int, ref.rmax / ref.L)
-    return function (x, var)
+    return HostCallback() do x, var
         u = zero(x[1])
         v = zero(x[1])
         for j1 in (-nimages):nimages, j2 in (-nimages):nimages

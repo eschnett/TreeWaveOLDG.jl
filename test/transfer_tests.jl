@@ -114,7 +114,9 @@ end
         el = Element(Float64, P)
         p = WaveProblem(forest, el)
         t = TransferTables(Float64, P)
-        S(x) = sinpi(2x[1]) * prod(d -> cospi(2x[d]), 2:D; init=1.0) + 0.3
+        # A product over a tuple, not a range: `S` runs in a kernel.
+        S(x) = sinpi(2x[1]) * prod(ntuple(d -> d == 1 ? 1.0 : cospi(2x[d]),
+                                          Val(length(x)))) + 0.3
         du = statevector(p.fs)
         du .= 0
         project_source!(du, p, t, S, (); ball=(SVector(ntuple(_ -> 0.5, D)), 2.0),
@@ -562,7 +564,7 @@ end
         el = Element(Float64, P)
         p = WaveProblem(forest, el)
         t = TransferTables(Float64, P)
-        poly(x) = prod(d -> 1 + d * x[d] - x[d]^P, 1:D)
+        poly(x) = prod(ntuple(d -> 1 + d * x[d] - x[d]^P, Val(length(x))))
         fill_at_nodes!((x, v) -> poly(x), p.fs, el)
         u = statevector(p.fs)
         gather!(u, p.fs)

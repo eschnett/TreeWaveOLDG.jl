@@ -1,6 +1,6 @@
 name = "TreeWaveOLDG"
 uuid = "fb68d020-27b7-494f-8744-122eb4321da9"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Erik Schnetter <schnetter@gmail.com>"]
 
 [deps]
@@ -25,13 +25,13 @@ IMEXRungeKutta = {rev = "main", url = "https://github.com/eschnett/IMEXRungeKutt
 
 [compat]
 Adapt = "4"
-CUDA = "5, 6"
+CUDA = "6.5.1"
 ForwardDiff = "1"
 IMEXRungeKutta = "1.4"
-KernelAbstractions = "0.9.42"
+KernelAbstractions = "0.10"
 LinearAlgebra = "1"
 MultiFloats = "3.3.2"
 SpecialFunctions = "2"
 StaticArrays = "1.9"
-TreeAMR = "0.3.3"
+TreeAMR = "0.4"
 julia = "1.13"
