@@ -161,11 +161,16 @@ const MPI_CASES = (quick=("line", "refined", "adaptive"),
                          "ballparticle", "binary"))
 
 # Case `tag` of `mode`, if the mode has it, followed by a line of its wall
-# time, which depends on the rank count and is not compared.
+# time, which depends on the rank count and is not compared. The case is
+# called through `invokelatest`, a dynamic call, so that Julia compiles a
+# case only when the mode runs it: called directly, the first call of
+# `mpi_cases` compiled every case of every mode, the balls, the particles
+# and the binary too, which under KernelAbstractions 0.10 took 500 s of a
+# quick run's 510 (TreeAMR 0.4; "Running distributed" in `CODE.md`).
 function mpi_case(f, lines, mode, tag)
     tag in MPI_CASES[mode] || return nothing
     start = time()
-    f()
+    Base.invokelatest(f)
     push!(lines, string("# seconds ", tag, "=", round(time() - start; digits=1)))
     return nothing
 end
@@ -231,6 +236,11 @@ function mpi_cases(comm, mode)
     # The same cubes in the seven-patch ball's cube, with shells to a
     # radiative sphere; the binary's particles in the same ball.
     any(in(MPI_CASES[mode]), ("ballparticle", "binary")) || return lines
+    return Base.invokelatest(mpi_ball_cases, lines, comm, mode)
+end
+
+# The cases in the ball, behind a dynamic call as each case is.
+function mpi_ball_cases(lines, comm, mode)
     forest, geo = sevenpatch_forest(Float64, 3, 2; roots=(4, 1), Lc=4.0, R1=12.0,
                                     refined=nested_cubes(Val(3), 1.0, 2), comm=comm)
     wave = WaveProblem(forest, Element(Float64, 3); geometry=geo,

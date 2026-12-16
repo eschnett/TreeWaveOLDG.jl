@@ -678,16 +678,17 @@ function check_metric_forest(geo, forest, backend)
 end
 
 # The coefficient set of `nv` variables at the nodes, filled by `f`, on
-# `backend`, and its work array on the host. The fill runs on the host, so
-# that the geometry's frame (ForwardDiff's Jacobian of the map) is never
-# compiled for a device, and the host copy is what the step's speeds and
-# the flat blocks are read from, node by node; on a device the filled
-# array is then copied across once. Nothing reads the set's ghosts (`G =
-# 0`).
+# `backend`, and its work array on the host. The fill runs on the host, in
+# a host loop (`fill_on_host!`) rather than a kernel, so that the
+# geometry's frame (ForwardDiff's Jacobian of the map) is never compiled
+# as device code, which from TreeAMR 0.4 a CPU kernel is too; the host
+# copy is what the step's speeds and the flat blocks are read from, node by
+# node; on a device the filled array is then copied across once. Nothing
+# reads the set's ghosts (`G = 0`).
 function coefficient_set(::Type{T}, forest::Forest{D}, nv, P, backend, f) where {T,D}
     host = wave_fieldset(T, forest, nv, ntuple(_ -> 0, D), fill(EvenParity, nv), P,
                          CPU())
-    fill_by_coordinates!(f, host)
+    fill_on_host!(f, host)
     backend isa CPU && return host, host.work
     cfs = wave_fieldset(T, forest, nv, ntuple(_ -> 0, D), fill(EvenParity, nv), P,
                         backend)

@@ -151,7 +151,8 @@ end
         shifts = ntuple(k -> 0.25 * k, D)
         for d in 1:D, k in (P - 1, P)
             deg = ntuple(j -> j == d ? P : k, D)
-            f(x) = prod(j -> (x[j] + shifts[j])^deg[j], 1:D)
+            # Products over tuples, not ranges: `f` runs in a kernel.
+            f(x) = prod(ntuple(j -> (x[j] + shifts[j])^deg[j], Val(length(x))))
             ∂f(x) = P * (x[d] + shifts[d])^(P - 1) *
                     prod(j -> j == d ? 1.0 : (x[j] + shifts[j])^deg[j], 1:D)
             fill_at_nodes!((x, v) -> v == 1 ? f(x) : 0.0, p.fs, el)
@@ -337,8 +338,9 @@ end
                                          (2, 3, false, false), (2, 3, true, true))
         forest = refined_forest(D, P; reflecting=reflecting)
         p = WaveProblem(forest, Element(Float64, P); truncate=truncate)
-        u0 = initial_state(p, (x, v) -> sum(d -> sinpi(2d * x[d] + v / 3) *
-                                                cospi(2x[mod1(d + 1, D)]), 1:D))
+        u0 = initial_state(p, (x, v) -> sum(ntuple(d -> sinpi(2d * x[d] + v / 3) *
+                                                        cospi(2x[mod1(d + 1, D)]),
+                                                   Val(length(x)))))
         E0 = wave_energy(p, u0)
         losses = map((1, 1 // 2)) do cfl
             dt = oldg_timestep(p; cfl=cfl)

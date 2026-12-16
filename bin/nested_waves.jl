@@ -82,7 +82,7 @@ function pulse_u(p::OutgoingPulse, r, t)
 end
 
 function (p::OutgoingPulse)(x, var)
-    r = sqrt(sum(d -> (x[d] - p.c[d])^2, 1:3))
+    r = sqrt(sum(ntuple(d -> (x[d] - p.c[d])^2, Val(3))))   # a tuple: device code
     var == 1 && return pulse_u(p, r, p.t)
     return ForwardDiff.derivative(t -> pulse_u(p, r, t), p.t)
 end

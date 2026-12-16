@@ -91,19 +91,22 @@ and the MPI test under the site's MPI), and the device tests on one GPU in
 commit before it is merged. `ci/gate.sh` is TreeAMR's script: `submit`
 snapshots the commit and submits both, `collect --post <sha>` sets the
 commit's status `gate`. Submitting is a cluster test job; posting is
-public — ask Erik each time, as for a push:
+public — ask Erik each time, as for a push. Not on Trillium for now: from
+TreeAMR 0.4 PoCL offers no CPU device on its compute nodes, likely since
+`/home`, which holds PoCL's `~/.cache/pocl`, is read-only there:
 
 ```bash
-ci/gate.sh submit --site trillium --gpu-site symmetry
+ci/gate.sh submit --site nibi --gpu-site symmetry
 ```
 
 ```bash
-ci/gate.sh collect --site trillium --gpu-site symmetry --post <sha>
+ci/gate.sh collect --site nibi --gpu-site symmetry --post <sha>
 ```
 
 **The full run** is `jobs/full.toml`, the full tier bounds-checked, at four
 threads and the MPI test with the binary, side by side on one node
-(Symmetry or Trillium), before a milestone's pull request is merged or a
+(Symmetry, or Trillium once PoCL runs there, as for the gate), before a
+milestone's pull request is merged or a
 release that breaks the API (its header has the commands). It replaces
 `jobs/suite.toml`, the whole suite three ways before every pull request.
 
@@ -551,6 +554,14 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   global table, and no kernel writes a `Float64` literal, or Metal's
   `Float32` breaks ("On a device"). Run `test/device_tests.jl` on Metal
   after touching a kernel.
+- **The CPU is a device too.** From TreeAMR 0.4 (KernelAbstractions
+  0.10, PoCL) every callback TreeAMR runs in a kernel, fills, hooks,
+  folds, is device code on the CPU as well: no reduction over a range
+  (`ntuple(f, Val(length(x)))`), no captured problem, array or `Type`, no
+  C call, no ForwardDiff frame. A callback that cannot be device code
+  goes through `fill_on_host!`, which `fill_at_nodes!` takes for what
+  `host_only` marks (`HostCallback`, the annulus's mode) ("The CPU is a
+  device too").
 - **Over MPI a leaf is not a block.** `locate_point`, and everything the
   transfer calls a leaf, answers with the forest's global index; a block
   index is the rank's own. A number combined on the host from per-block
@@ -678,10 +689,10 @@ guards.
 - `origin` is `https://github.com/eschnett/TreeWaveOLDG.jl.git`, and
   `main` tracks it. Work on a branch; do not push, open a pull request,
   or merge to `main` without being asked.
-- Not registered. TreeAMR 0.3.3 (with M17's forests of patches,
-  `locate_point` in a patch, M22's closed blocks and `isunified`) comes
-  from the General registry, not from a local checkout, and the tests need
-  0.3.4, the first release that ships the shared test code;
+- Not registered. TreeAMR 0.4 (0.3.3's API, with M17's forests of
+  patches, `locate_point` in a patch, M22's closed blocks and
+  `isunified`, on KernelAbstractions 0.10) comes from the General
+  registry, not from a local checkout, and ships the shared test code;
   IMEXRungeKutta, which is not registered, from its GitHub repository
   through `[sources]` in `Project.toml` and `test/Project.toml`.
 - CI (`.github/workflows/CI.yml`) runs the quick tier with

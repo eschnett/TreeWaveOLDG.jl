@@ -3964,3 +3964,54 @@ force's take-over, for M6b to take.
   the first run). `suite.sh`, `benchmark.sh`, `ball_benchmark.sh` and
   `gpu.sh` were then removed; the others stay until a run of their spec
   is due and gives their numbers.
+- 2026-12-16: TreeAMR 0.4 and KernelAbstractions 0.10 required (version
+  0.2.0), and CUDA 6.5.1 for the extension, the first CUDA on
+  KernelAbstractions 0.10. TreeAMR 0.4.0 (registered 2026-12-15) kept
+  0.3's API but runs its CPU kernels on PoCL, KernelAbstractions 0.10's
+  CPU backend, as device code (TreeAMR's `docs/src/migration04.md`), so
+  every callback TreeAMR calls in a kernel has to be device code on the
+  CPU too ("The CPU is a device too" in `CODE.md`). A first quick run
+  against it had 45 errors, from three causes. The coefficient set's
+  fill (`coefficient_set`), which had run TreeAMR's kernel on a host set
+  so that the geometry's ForwardDiff frame would never be compiled for a
+  device, now got compiled by PoCL, which refused the type printing on
+  its error paths ("uses a boxed constant"): every test on a full
+  geometry failed. The annulus's Bessel mode called libm's `jn` and
+  `yn`, which no kernel can. Three test callbacks reduced over a range
+  (`sum(f, 1:D)`, `prod(f, 1:D)`), which PoCL refuses as recursion. And,
+  found by reading rather than by a failure, `blast_exact` captured its
+  table's arrays. The fix is a host loop, `fill_on_host!`, by block
+  owner at TreeAMR's `coordinates`, which form the kernel's positions bit
+  for bit: `coefficient_set` calls it, and `fill_at_nodes!` takes it for
+  a callback `host_only` marks, the annulus's `AnnulusMode` and
+  `HostCallback`, which `blast_exact` now returns; so these fill what
+  TreeAMR 0.3's CPU kernel filled, to the bit, on any backend. The test
+  callbacks reduce over `ntuple(f, Val(length(x)))`, the same left fold.
+  In `bin/`, `projection.jl`'s fold captured the problem, `nested_waves.jl`'s
+  pulse reduced over a range, and `sphere_waves.jl`'s ball norms
+  evaluated the frame in a fold through `metric_factor`, which has no
+  method on a full geometry, so that driver had already been broken;
+  it now takes `ball_norm`'s. Two device tests held a CPU kernel to the
+  bit, the far rule's list against its launch over the blocks and the
+  graded rule's kernels against the host's tensor rule; PoCL fuses
+  multiply-adds and has its own math library, they now differ by
+  `2.8·10⁻¹²` and `3.9·10⁻¹²` in the norm, and the tests hold them to a
+  device's `Float64` bound, `sqrt(eps)` in the norm. No other assertion
+  changed. CI restores and saves PoCL's kernel cache (`~/.cache/pocl`),
+  as TreeAMR's does. The quick tier then passed, but its MPI test took
+  353 s where it had taken 47: `mpi_case` called each case's closure
+  directly, so the first pass of `mpi_cases` compiled every case of every
+  mode, the balls, the particles and the binary that the quick mode never
+  runs, and under KernelAbstractions 0.10 that took 506 s in one process,
+  99.7 % of it compilation. Each case, and the ball's setup, is now called
+  through `invokelatest`, and the first pass takes 29 s. The gate's CPU
+  half could not run on Trillium: there PoCL offers no CPU device on a
+  compute node, likely because `/home`, where it keeps `~/.cache/pocl`, is
+  read-only there (job 3138203, every kernel failing with "type Nothing
+  has no field `max_compute_units`"); it ran on Nibi instead. Measured:
+  the local quick tier's groups 218, 232 and 242 s and its MPI test 31 s,
+  the Metal half 2m09; the gate on a Nibi node (job 30520984, the second
+  commit) 650 s bounds-checked, 530 s on four threads and 285 s for the
+  MPI comparison, against Fir's 523, 291 and 176 s on TreeAMR 0.3 (above),
+  and on one Symmetry H200 (job 640827, the first commit; the device
+  tests are the same in both) 422 s in `Float64` and 237 s in `Float32`.

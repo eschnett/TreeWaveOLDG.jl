@@ -96,6 +96,10 @@ function (mode::AnnulusMode{T})(x, p, var) where {T}
     return oftype(x[1], value)
 end
 
+# `besselj` and `bessely` are libm's `jn` and `yn`, a C call, which no
+# kernel can make, on the CPU neither from TreeAMR 0.4 on.
+host_only(::AnnulusMode) = true
+
 """
     annulus_exact(geometry::PolarAnnulus, m, k, t)
 
