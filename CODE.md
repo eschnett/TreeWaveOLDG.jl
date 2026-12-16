@@ -4469,18 +4469,21 @@ which took the workload past half an hour on GitHub's macOS runner.
   `dynamic_tests.jl` 14m56, `mpi_tests.jl` with the binary 8m37,
   `inspiral_tests.jl` 8m13 and `prescribed_tests.jl` 8m01; the old suite
   at four threads 28m11, 10588 passed.
-- **The local run** (`Pkg.test()` on three cores, the laptop loaded 10–14
-  by other work): 4m35, the runner's total 264 s, three groups of 196, 210
-  and 212 s and then the MPI process's 48 s. The Metal half,
-  `device_tests.jl` in `Float32` on three threads, 1m50.
-- **The gate**, on a Fir node (EPYC 9655, 192 cores, the three runs
-  side by side, each process one file; job 9038718) and one Symmetry H200
-  (job 629403), on the working tree of this change: bounds-checked at one
-  thread 523 s, four threads 291 s, the MPI comparison 176 s (its
-  workload 157 s at three ranks), the device tests on CUDA 360 s in
-  `Float64` and 182 s in `Float32`. The slowest file sets each run's
-  time: `prescribed_tests.jl` at one thread (515 s), `particle_tests.jl`
-  at four (283 s).
+- **The local run** (`Pkg.test()` on three cores, the laptop loaded by
+  other work), on TreeAMR 0.4: three groups of 218, 232 and 242 s and
+  then the MPI process, 31 s alone once the workload compiles only its
+  cases ([Running distributed](#running-distributed)). The Metal half,
+  `device_tests.jl` in `Float32` on three threads, 2m09; the CPU standing
+  in for the device, 73 of 73 in 2m23.
+- **The gate**, on TreeAMR 0.4, on a Nibi node (192 cores, the three runs
+  side by side, each process one file; job 30520984), since PoCL runs on
+  no Trillium compute node, and one Symmetry H200 (job 640827): bounds-
+  checked at one thread 650 s, four threads 530 s, the MPI comparison
+  285 s (its workload 280 s at three ranks), the device tests on CUDA
+  422 s in `Float64` and 237 s in `Float32`. The slowest file sets each
+  run's time: `inspiral_tests.jl` at one thread (642 s), over the ten
+  minutes' budget, and `particle_tests.jl` at four (522 s). On TreeAMR
+  0.3 on a Fir node the three took 523, 291 and 176 s (`HISTORY.md`).
 - **The full tier** on a Fir node, the three runs of `jobs/full.toml`
   side by side (job 9041644): bounds-checked at one thread 988 s, set by
   `dynamic_tests.jl` (983 s), four threads 491 s, and the MPI comparison

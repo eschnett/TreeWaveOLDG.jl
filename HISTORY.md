@@ -4008,4 +4008,10 @@ force's take-over, for M6b to take.
   half could not run on Trillium: there PoCL offers no CPU device on a
   compute node, likely because `/home`, where it keeps `~/.cache/pocl`, is
   read-only there (job 3138203, every kernel failing with "type Nothing
-  has no field `max_compute_units`"); it ran on Nibi instead.
+  has no field `max_compute_units`"); it ran on Nibi instead. Measured:
+  the local quick tier's groups 218, 232 and 242 s and its MPI test 31 s,
+  the Metal half 2m09; the gate on a Nibi node (job 30520984, the second
+  commit) 650 s bounds-checked, 530 s on four threads and 285 s for the
+  MPI comparison, against Fir's 523, 291 and 176 s on TreeAMR 0.3 (above),
+  and on one Symmetry H200 (job 640827, the first commit; the device
+  tests are the same in both) 422 s in `Float64` and 237 s in `Float32`.

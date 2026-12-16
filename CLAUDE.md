@@ -91,19 +91,22 @@ and the MPI test under the site's MPI), and the device tests on one GPU in
 commit before it is merged. `ci/gate.sh` is TreeAMR's script: `submit`
 snapshots the commit and submits both, `collect --post <sha>` sets the
 commit's status `gate`. Submitting is a cluster test job; posting is
-public — ask Erik each time, as for a push:
+public — ask Erik each time, as for a push. Not on Trillium for now: from
+TreeAMR 0.4 PoCL offers no CPU device on its compute nodes, likely since
+`/home`, which holds PoCL's `~/.cache/pocl`, is read-only there:
 
 ```bash
-ci/gate.sh submit --site trillium --gpu-site symmetry
+ci/gate.sh submit --site nibi --gpu-site symmetry
 ```
 
 ```bash
-ci/gate.sh collect --site trillium --gpu-site symmetry --post <sha>
+ci/gate.sh collect --site nibi --gpu-site symmetry --post <sha>
 ```
 
 **The full run** is `jobs/full.toml`, the full tier bounds-checked, at four
 threads and the MPI test with the binary, side by side on one node
-(Symmetry or Trillium), before a milestone's pull request is merged or a
+(Symmetry, or Trillium once PoCL runs there, as for the gate), before a
+milestone's pull request is merged or a
 release that breaks the API (its header has the commands). It replaces
 `jobs/suite.toml`, the whole suite three ways before every pull request.
 
