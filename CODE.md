@@ -10910,6 +10910,42 @@ same past as the new series through five periods at $d/4$ and $d/6$
 and two at $d/8$. See [the historical series](#the-orbits) and
 the discussion of the two initial rates above.
 
+**The first two resolutions.** Fir jobs 10607581 and 10607580
+completed all 12,352 and 18,528 steps in 16 h 42 min and 47 h 28 min,
+respectively. Both saved 1,545 flux samples including the initial
+one. In both, the non-timing observables and all 705 flux samples
+through $t=44$ exactly reproduced the prior one-period run.
+Trillium jobs 3127108 and 3141042 checked the saved measurements.
+Symmetry job 641435 repeated the comparison on the same outputs
+and also restricted it to the samples shared by both time grids
+($1/64$ spacing). This tests the importance of interpolation
+to the measured phase differences.
+
+| Period | Published peak phase | New peak phase | New, shared times | Peak radial force difference | Peak tangential | At crossings, radial | At crossings, tangential |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 5.935e-6 | 3.59483e-8 | 3.59266e-8 | 1.16e-8 | 1.23e-8 | 6.28e-9 | 1.12e-8 |
+| 2 | 1.230e-5 | 5.19603e-8 | 5.19601e-8 | 7.78e-9 | 1.00e-8 | 7.19e-9 | 8.42e-9 |
+| 3 | 2.056e-5 | 7.34928e-8 | 7.34920e-8 | 9.80e-9 | 9.33e-9 | 8.89e-9 | 7.09e-9 |
+| 4 | 3.013e-5 | 1.03398e-7 | 1.03398e-7 | 1.00e-8 | 1.22e-8 | 9.52e-9 | 1.20e-8 |
+| 5 | 4.074e-5 | 1.36632e-7 | 1.36631e-7 | 1.08e-8 | 1.43e-8 | 1.04e-8 | 1.25e-8 |
+
+The phase columns are maximum absolute differences in radians between
+$d/4$ and $d/6$. At the end of the fifth period the signed phase
+difference is $+6.31\times10^{-8}$ rad, less than half the period's
+peak. The peak grows even as the endpoint changes little from
+period three on. The fitted eccentricities are $9.9370\times10^{-6}$
+and $9.9435\times10^{-6}$, compared with the published
+$1.0293\times10^{-5}$ and $1.0008\times10^{-5}$. The maximum mechanical
+work defects over all five periods are $1.32\times10^{-9}$ and
+$1.31\times10^{-9}$. The corresponding peak accepted force residuals
+are both $1.01\times10^{-10}$.
+
+For a two-resolution reduction, use `bin/m7_five.jl ROOT --pair` with
+`ROOT/reference/symmetry-h{4,6,8}.{rows,flux}` and
+`ROOT/joined/local{4,6}/JOBID/{rows,flux}.tsv`. Plot with
+`gnuplot -e 'pair=1' bin/m7_five.gp` in the output directory, adjusting
+the path to the script.
+
 ## What carried over from TreeWave, and what did not
 
 Carried over: the equation and its variables, the periodic box, the sine
