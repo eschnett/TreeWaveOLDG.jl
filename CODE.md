@@ -9108,6 +9108,11 @@ questions](#open-questions).
 
 ### The orbits
 
+For the repeat with independent instantaneous field and momentum
+splits, see [Five radial periods with local quintic elements](#five-radial-periods-with-local-quintic-elements).
+That comparison uses each historical phase series with its own
+initial past throughout.
+
 M7's series (`INSPIRAL-PLAN.md`): `bin/binary.jl --inspiral`, the
 binary of [The binary](#the-binary) from the past that already inspirals
 ([Initial data](#initial-data)), at `G = 0.082072`, `d₀ = 1`,
@@ -10853,11 +10858,9 @@ julia --project="$src" -t 192,0 "$src/bin/m7_period.jl" "$base/joined" \
 gnuplot "$src/bin/m7_period.gp"
 ```
 
-The width-3 enriched method with the standard 1.25–2.5 window
-is the preferred candidate for a longer orbital comparison. These
-data cover one radial period. They do not test accumulated phase
-drift across five periods or provide a case for an additional
-analytic force correction.
+These one-period measurements motivated the five-period test below
+with half-width 3 and the standard 1.25–2.5 window. The analytic
+force was unchanged.
 
 ### Five radial periods with local quintic elements
 
@@ -10867,8 +10870,8 @@ one-orbit hand-over, $M=1$, opposite charges with $q^2=0.005$,
 $\ell=0.001$, $d_0=1$, speed $0.2$ and the 1.25–2.5 window.
 The instantaneous split uses `RelativeForceProxy`, projects the first
 source into the momentum space and raises the field degree to five
-in the cube of half-width 3. The rest of the mesh and the extraction
-radii are unchanged. The step is $h/32$, with orbit and accepted
+in the cube of half-width 3. The mesh extends to outer radius 100.
+The extraction radii are unchanged. The step is $h/32$, with orbit and accepted
 total force every step and sphere fluxes every $1/16$. The solver
 snapshot is `0596d6f` with the same Julia 1.13.4 and TreeAMR 0.3.3
 environment as the one-period tests.
@@ -10910,41 +10913,179 @@ same past as the new series through five periods at $d/4$ and $d/6$
 and two at $d/8$. See [the historical series](#the-orbits) and
 the discussion of the two initial rates above.
 
-**The first two resolutions.** Fir jobs 10607581 and 10607580
-completed all 12,352 and 18,528 steps in 16 h 42 min and 47 h 28 min,
-respectively. Both saved 1,545 flux samples including the initial
-one. In both, the non-timing observables and all 705 flux samples
-through $t=44$ exactly reproduced the prior one-period run.
-Trillium jobs 3127108 and 3141042 checked the saved measurements.
-Symmetry job 641435 repeated the comparison on the same outputs
-and also restricted it to the samples shared by both time grids
-($1/64$ spacing). This tests the importance of interpolation
-to the measured phase differences.
+**Five-period results.** In every period the peak phase differences
+between meshes were smaller than in published M7. In period five
+they were smaller by factors of 298 for $d/4$ versus $d/6$ and 28.7
+for $d/6$ versus $d/8$. The endpoint differences have opposite signs for
+the two pairs in every period, so the three meshes give no positive
+convergence order by the original test. The data establish better
+agreement under refinement. They leave open the size of the error
+shared by the three meshes.
 
-| Period | Published peak phase | New peak phase | New, shared times | Peak radial force difference | Peak tangential | At crossings, radial | At crossings, tangential |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 5.935e-6 | 3.59483e-8 | 3.59266e-8 | 1.16e-8 | 1.23e-8 | 6.28e-9 | 1.12e-8 |
-| 2 | 1.230e-5 | 5.19603e-8 | 5.19601e-8 | 7.78e-9 | 1.00e-8 | 7.19e-9 | 8.42e-9 |
-| 3 | 2.056e-5 | 7.34928e-8 | 7.34920e-8 | 9.80e-9 | 9.33e-9 | 8.89e-9 | 7.09e-9 |
-| 4 | 3.013e-5 | 1.03398e-7 | 1.03398e-7 | 1.00e-8 | 1.22e-8 | 9.52e-9 | 1.20e-8 |
-| 5 | 4.074e-5 | 1.36632e-7 | 1.36631e-7 | 1.08e-8 | 1.43e-8 | 1.04e-8 | 1.25e-8 |
+| Mesh | Fir job | Steps | Active spatial nodes | Median step (s) | Allocation time |
+|---|---:|---:|---:|---:|---:|
+| $d/4$ | 10607581 | 12,352 | 40,898,560 | 4.84 | 16 h 42 min |
+| $d/6$ | 10607580 | 18,528 | 100,873,728 | 9.13 | 47 h 28 min |
+| $d/8$ | 10607579 | 24,704 | 195,067,904 | 16.86 | 120 h |
 
-The phase columns are maximum absolute differences in radians between
-$d/4$ and $d/6$. At the end of the fifth period the signed phase
-difference is $+6.31\times10^{-8}$ rad, less than half the period's
-peak. The peak grows even as the endpoint changes little from
-period three on. The fitted eccentricities are $9.9370\times10^{-6}$
-and $9.9435\times10^{-6}$, compared with the published
-$1.0293\times10^{-5}$ and $1.0008\times10^{-5}$. The maximum mechanical
-work defects over all five periods are $1.32\times10^{-9}$ and
-$1.31\times10^{-9}$. The corresponding peak accepted force residuals
-are both $1.01\times10^{-10}$.
+Each run used one 192-core node and finished in one allocation with
+1,545 flux samples. Through $t=44$ the non-timing observables and all
+705 flux samples at $d/4$ and $d/6$ exactly reproduced the earlier
+one-period runs. Trillium jobs 3127108 and 3141042 checked those two
+resolutions. Symmetry jobs 641435 and 641446 checked the phase at
+shared time samples. Trillium job 3162838 reduced the full series
+and ran the original orbit analysis on both datasets. The historical
+report reproduced the archived Symmetry report byte for byte.
 
-For a two-resolution reduction, use `bin/m7_five.jl ROOT --pair` with
-`ROOT/reference/symmetry-h{4,6,8}.{rows,flux}` and
-`ROOT/joined/local{4,6}/JOBID/{rows,flux}.tsv`. Plot with
-`gnuplot -e 'pair=1' bin/m7_five.gp` in the output directory, adjusting
-the path to the script.
+**Shrinkage.** In each cell the first number is published M7 and
+the second is the new run. The first table gives the mean separation
+rate in units of $10^{-5}$. The second gives
+$\langle\dot d\rangle/\langle\dot d_c\rangle-1$ in the same units.
+A negative residual means slower shrinkage than the circular model.
+
+| Period | $d/4$ | $d/6$ | $d/8$ |
+|---:|---:|---:|---:|
+| 1 | −8.219106 → −8.217602 | −8.217360 → −8.217605 | −8.216947 → −8.217609 |
+| 2 | −8.239569 → −8.238814 | −8.238166 → −8.238841 | −8.238359 → −8.238842 |
+| 3 | −8.260821 → −8.260089 | −8.258922 → −8.260115 | −8.259627 → −8.260120 |
+| 4 | −8.281967 → −8.281400 | −8.280968 → −8.281439 | −8.280909 → −8.281443 |
+| 5 | −8.305065 → −8.302724 | −8.302465 → −8.302796 | −8.302250 → −8.302784 |
+
+| Period | $d/4$ | $d/6$ | $d/8$ |
+|---:|---:|---:|---:|
+| 1 | +16.9 → −1.32 | −4.27 → −1.29 | −9.32 → −1.27 |
+| 2 | +6.88 → −2.17 | −10.1 → −1.84 | −7.70 → −1.86 |
+| 3 | +4.80 → −3.93 | −18.1 → −3.62 | −9.52 → −3.59 |
+| 4 | −0.21 → −6.93 | −12.1 → −6.51 | −12.8 → −6.45 |
+| 5 | +16.6 → −11.5 | −14.5 → −10.6 | −17.1 → −10.8 |
+
+The largest absolute $d/6$ to $d/8$ change of the mean rate fell
+from $7.05\times10^{-9}$ to $1.19\times10^{-10}$. Using interpolated
+separation differences at the exact period boundaries instead gives
+$7.10\times10^{-9}$ and $5.09\times10^{-11}$. The new fine meshes agree
+more closely with each other than with the circular model. Their
+residuals average $-4.78\times10^{-5}$ and $-4.79\times10^{-5}$.
+Both grow in magnitude over the five periods. This comparison alone
+cannot attribute that trend to the model or to numerical error.
+
+**Eccentricity.** Fit the fixed initial radial frequency and the
+quadratic trend from hand-over through $t=96.5$. The two fine
+results agree to the displayed digits.
+
+| Mesh | Published | New |
+|---|---:|---:|
+| $d/4$ | 1.0293e-5 | 9.9370e-6 |
+| $d/6$ | 1.0008e-5 | 9.9435e-6 |
+| $d/8$ | 9.9852e-6 | 9.9435e-6 |
+
+**Phase.** Peak absolute phase differences are in radians. The last
+two columns are the signed differences at the exact period endpoint
+for the new runs.
+
+| Period | Published $4-6$ | New $4-6$ | Published $6-8$ | New $6-8$ | End $4-6$ | End $6-8$ |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 5.935e-6 | 3.595e-8 | 1.913e-7 | 9.723e-10 | +3.596e-8 | −2.504e-10 |
+| 2 | 1.230e-5 | 5.196e-8 | 7.869e-7 | 3.938e-9 | +5.143e-8 | −3.828e-9 |
+| 3 | 2.056e-5 | 7.349e-8 | 1.062e-6 | 9.410e-9 | +6.196e-8 | −9.037e-9 |
+| 4 | 3.013e-5 | 1.034e-7 | 4.583e-7 | 1.764e-8 | +6.538e-8 | −1.764e-8 |
+| 5 | 4.074e-5 | 1.366e-7 | 7.344e-7 | 2.560e-8 | +6.312e-8 | −2.502e-8 |
+
+The last sampled endpoints have the same signs. Restricting both
+pairs to the times they share exactly, spaced by $1/64$, changes
+the new peaks by at most $2.18\times10^{-11}$ and $4.23\times10^{-13}$
+rad. Interpolation is immaterial at this scale.
+
+The phase still changes appreciably between methods. With the same
+past the peak change at $d/6$ reaches $1.42\times10^{-5}$ rad in
+period five. At $d/8$ the changes with the same past are
+$1.01\times10^{-6}$ and $2.92\times10^{-6}$ rad in the first two
+periods. The complete published $d/8$ run differs from the new one
+by $1.01\times10^{-5}$ rad in period five, including the change of
+past. The small new mesh differences provide no absolute reference
+for deciding how much of these shifts belongs to either method.
+
+**Force and work.** Each row gives peak absolute differences between
+the new runs at the indicated resolutions. The last two columns
+restrict the comparison to the body crossing a face. There were 412
+events across the first mesh pair and 578 across the second.
+
+| Mesh pair | Period | Radial | Tangential | Crossing radial | Crossing tangential |
+|---|---:|---:|---:|---:|---:|
+| $d/4,d/6$ | 1 | 1.16e-8 | 1.23e-8 | 6.28e-9 | 1.12e-8 |
+| | 2 | 7.78e-9 | 1.00e-8 | 7.19e-9 | 8.42e-9 |
+| | 3 | 9.80e-9 | 9.33e-9 | 8.89e-9 | 7.09e-9 |
+| | 4 | 1.00e-8 | 1.22e-8 | 9.52e-9 | 1.20e-8 |
+| | 5 | 1.08e-8 | 1.43e-8 | 1.04e-8 | 1.25e-8 |
+| $d/6,d/8$ | 1 | 5.65e-9 | 8.85e-9 | 4.82e-9 | 7.74e-9 |
+| | 2 | 6.01e-9 | 1.22e-8 | 5.65e-9 | 1.21e-8 |
+| | 3 | 6.60e-9 | 7.45e-9 | 4.96e-9 | 7.08e-9 |
+| | 4 | 3.91e-9 | 9.44e-9 | 3.28e-9 | 9.40e-9 |
+| | 5 | 5.47e-9 | 1.03e-8 | 5.27e-9 | 9.19e-9 |
+
+The radial differences fall for every period. The tangential
+differences do not fall uniformly. In period two the fine pair has
+a larger tangential difference than the coarse pair and nearly the
+entire peak occurs at crossings. Over five periods the maximum
+mechanical work defects are $1.32\times10^{-9}$, $1.31\times10^{-9}$
+and $1.31\times10^{-9}$. The accepted force-equation residual peaks
+at $1.01\times10^{-10}$ at all three resolutions. These checks do
+not demonstrate convergence of the force to an absolute tolerance.
+
+**Energy and flux.** Each cell gives the ratio of mean outward
+flux to mean orbital energy loss less one, published → new, in
+units of $10^{-4}$. The flux interval is the emission period shifted
+by $R$. The fifth emission period ends at $95.904$ in the new runs,
+so even the smallest extraction sphere would require data past
+$99.9$. No fifth-period flux is inferred.
+
+| Mesh | Period | $R=4$ | $R=6$ | $R=8$ | $R=12$ |
+|---|---:|---:|---:|---:|---:|
+| $d/4$ | 1 | 0.619 → 0.920 | 4.40 → 5.10 | 4.65 → 5.25 | 18.3 → 19.2 |
+| | 2 | 1.83 → 1.12 | 5.58 → 5.33 | 5.65 → 5.41 | 19.5 → 19.3 |
+| | 3 | 1.35 → 1.06 | 5.19 → 5.32 | 5.23 → 5.36 | 19.2 → 19.3 |
+| | 4 | 1.75 → 1.23 | 5.54 → 5.52 | 5.52 → 5.52 | 19.5 → 19.5 |
+| $d/6$ | 1 | 1.20 → 0.238 | 2.70 → 2.35 | 3.28 → 2.93 | 8.95 → 8.62 |
+| | 2 | 2.17 → 0.669 | 3.69 → 2.81 | 4.27 → 3.38 | 9.93 → 9.04 |
+| | 3 | 2.45 → 0.552 | 3.98 → 2.71 | 4.52 → 3.25 | 10.2 → 8.94 |
+| | 4 | 1.63 → 0.307 | 3.18 → 2.48 | 3.73 → 3.04 | 9.37 → 8.66 |
+| $d/8$ | 1 | 1.32 → 0.372 | 2.46 → 1.65 | 2.18 → 1.37 | 5.91 → 5.09 |
+| | 2 | 1.72 → 1.00 | 2.90 → 2.31 | 2.60 → 2.01 | 6.34 → 5.75 |
+| | 3 | 1.58 → 0.847 | 2.76 → 2.16 | 2.44 → 1.83 | 6.20 → 5.60 |
+| | 4 | 1.30 → 0.541 | 2.48 → 1.86 | 2.16 → 1.54 | 5.81 → 5.19 |
+
+At $d/8$ the mean orbital loss grows from $3.29879\times10^{-6}$ to
+$3.36834\times10^{-6}$ over the five periods. All 16 available
+fine-mesh balance residuals are smaller than in published M7.
+The largest is $5.75\times10^{-4}$ at $R=12$. The innermost balance
+is better at $d/6$ than at $d/8$ in all four periods. The outermost
+balance improves with resolution but remains the largest residual,
+as in the original runs.
+
+**Reproduction.** On Trillium the joined inputs are under
+`tw-m7-five-dec14/joined/local{4,6,8}/JOBID/` and the Symmetry files
+under `tw-m7-five-dec14/reference/symmetry-h{4,6,8}.{rows,flux}`.
+The original reduction is in `m7-final/3162838` in that study.
+From the staged source directory in a CPU allocation run
+
+```sh
+src=$PWD
+base=/scratch/eschnett/claude/tw-m7-five-dec14
+mkdir -p "$base/reanalysis"
+cd "$base/reanalysis"
+julia --project="$src" -t 192,0 "$src/bin/m7_five.jl" "$base" \
+  /scratch/eschnett/claude/studies /scratch/eschnett/claude/tw-m7-period-dec12/joined
+gnuplot "$src/bin/m7_five.gp"
+```
+
+Omitting both trailing directories skips the matched-past and
+one-period controls. `--reference` reduces just the historical runs.
+For the two new coarser resolutions use `--pair` and plot with
+`gnuplot -e 'pair=1' "$src/bin/m7_five.gp"`. The phase peaks on the
+published grid are in `phase.tsv`, those on shared samples in
+`sampling.tsv` and the pairwise measurements on each pair's
+coarser grid in `differences.tsv`. The series named `published`,
+`matched` and `local` are the Symmetry original, Trillium original
+and Fir instantaneous runs, respectively.
 
 ## What carried over from TreeWave, and what did not
 

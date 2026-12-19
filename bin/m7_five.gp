@@ -27,7 +27,7 @@ set xrange [.85:5.15]
 set logscale y
 set format y '10^{%L}'
 set title "Peak phase difference (rad)"
-set key top left
+set key bottom right horizontal
 plot for [i=1:nr-1] "phase.tsv" u 2:(strcol(1) eq "published" ? column(i+3) : 1/0) w lp ls (i+3) notitle, \
      for [i=1:nr-1] "phase.tsv" u 2:(strcol(1) eq "local" ? column(i+3) : 1/0) w lp ls i title (i==1 ? "d/4 vs d/6" : "d/6 vs d/8")
 unset logscale y
