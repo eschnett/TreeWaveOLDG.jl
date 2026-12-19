@@ -24,6 +24,7 @@ patches.
 - [The blast wave and the viewer](#the-blast-wave-and-the-viewer)
 - [Threads and the integrator](#threads-and-the-integrator)
 - [Particles](#particles)
+  - [Separating damping and inertia in a finite-particle test](#separating-damping-and-inertia-in-a-finite-particle-test)
   - [What the plan said of its finished milestones](#what-the-plan-said-of-its-finished-milestones)
 - [Tests](#tests)
 - [Dependencies](#dependencies)
@@ -2327,6 +2328,77 @@ patches.
   (`twoldg-32406b4`, `twoldg-f5ec52f`, `twoldg-9a2caf0`) are no longer
   on the branch; their snapshots hold the sources. M7's new testsets take
   a few seconds and stay in the quick tier.
+
+### Separating damping and inertia in a finite-particle test
+
+In December 2026 we tested how well a grid recovers the self-force of
+a translating sphere. The main lesson for [the instantaneous M7
+study](https://github.com/eschnett/TreeWaveOLDG.jl/pull/34) was to
+measure damping directly, even when trajectories agree under
+refinement. These results concern earlier subtraction schemes. They
+give no error bound for the instantaneous split.
+
+**The acceleration amplitude hid a damping error.** A sphere of unit mass,
+$q^2=0.005$ and radius $0.01$ started from rest. Its prescribed
+displacement was a sinusoid of amplitude $0.001$ and angular frequency
+8, turned on over half a period. On cubic elements of width $1/4$
+with third-order subtraction, the driven acceleration amplitude
+differed from the linear retarded response by only −0.00254%, yet
+damping was 76.69% too weak. Prescribing the motion and all its
+derivatives still left damping 77.15% too weak. A separate test found
+a mismatch between the old analytic field's time history and the
+derivatives in its source. Correcting those derivatives alone would leave the
+prescribed-motion error.
+
+**Two signed errors can cancel.** On one prescribed trajectory, keep
+the physical initial fields, past and observation times fixed.
+Compare three force histories, counting the analytic own force once
+in each reconstruction.
+
+1. $C$ integrates the independent retarded field over the moving body.
+2. $G$ supplies the same solution to the grid and applies the solver's
+   projection, face treatment and force pairing. For an independent
+   field and momentum split the supplied remainders are
+   $\Phi_{\rm ret}-H$ and $\Pi_{\rm ret}-K$.
+3. $E$ uses the evolved remainders with the same force pairing.
+
+Then $G-C$ measures representation and readout, $E-G$ the additional
+effect of evolution, and $E-C$ their sum. Fit
+$\widehat F_x/\widehat a_x$ over a complete cycle. Normalize the
+in-phase and dissipative errors separately by the magnitude of each
+reference component. In cycle two on cubic elements of width $1/8$
+with first-order subtraction, the damping contributions against the
+linear reference were +1.29948 and −1.22782 percentage points.
+Their sum was only +0.07166%. Positive damping error means too little
+damping.
+
+**Where the quartic test stopped.** With matched third-order
+subtraction on quartic elements we integrated the higher-order near
+field's force analytically. At an element centre, with 512 steps per
+period, cycle two gave these signed errors against the direct
+finite-amplitude retarded force.
+
+| Element width | Inertia | Damping |
+|---|---:|---:|
+| $1/4$ | +0.03852% | +2.18268% |
+| $1/8$ | +0.00704% | −0.06929% |
+
+Both inertia results met the experiment's original linear-reference
+targets. Coarse damping missed its target. Readout contributed +0.04435
+percentage points and evolution +2.13833. The proposed four-cycle
+test was left open when the project adopted the instantaneous method.
+Those targets applied only to the old experiment.
+
+For stronger radiation, repeat the three force measurements on a
+common prescribed history. Check time-step refinement at coincident
+samples, the Fourier endpoint weights and the peak during turn-on.
+At face crossings vary the initial position within the element and
+compare signed work as well as peak force.
+
+The cubic histories were recorded in Trillium job 3091171.
+The quartic evolutions ran in Symmetry jobs 635449 and 635402 and
+Trillium job 3092018. Symmetry jobs 635460 and 635518 checked the
+controls and reductions.
 
 ### What the plan said of its finished milestones
 
