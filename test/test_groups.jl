@@ -40,7 +40,9 @@ const TEST_FILES = [testfile("element_tests", seconds(5, 12, 12)),
                     testfile("unified_tests", seconds(8, 50, 45)),
                     testfile("blast_tests", seconds(4, 8, 17)),
                     testfile("particle_tests", seconds(105, 166, 288)),
-                    testfile("instantaneous_tests", seconds(25, 60, 60)),
+                    # The closure and exchange checks bring the standalone
+                    # bounds-checked file to about 90 s on Trillium.
+                    testfile("instantaneous_tests", seconds(45, 90, 90)),
                     testfile("predictor_tests", seconds(11, 15, 54)),
                     testfile("transfer_tests", seconds(60, 218, 102)),
                     testfile("inspiral_tests", seconds(41, 96, 295)),

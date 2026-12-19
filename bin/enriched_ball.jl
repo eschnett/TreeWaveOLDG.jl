@@ -180,6 +180,17 @@ function transfer_outer!(s,packed,full,::Val{pack}) where pack
     return full
 end
 
+# --cfl is defined on the outer ball. Keep M7's step exactly and check
+# the actual inner spacing too. A cap of 2.25 (twice M7's inner CFL)
+# leaves a margin below the uniform 3-D RK4 estimate of 5/√3.
+function enriched_timestep(s, cfl)
+    dt = oldg_timestep(s.outer.wave; cfl)
+    inner = dt / oldg_timestep(s.inner.wave; cfl=1)
+    0 < inner <= 2.25 * (1 + 8eps(Float64)) || throw(ArgumentError(
+        "the quintic cube needs 0 < CFL ≤ 2.25, got $inner for --cfl=$cfl"))
+    return dt
+end
+
 function enriched_initial(s,retarded)
     u = dynamic_initial_state(s.inner;retarded)
     resize!(u,s.start+s.blocksize*length(s.blocks))
@@ -224,9 +235,12 @@ end
 
 function enriched_limit!(u,integ,s,t)
     truncate_state!(field_state(u,s.inner),s.inner.wave)
-    transfer_outer!(s,u,s.low,Val(false))
-    truncate_state!(s.low,s.outer.wave)
-    transfer_outer!(s,u,s.low,Val(true))
+    wave = s.outer.wave
+    wave.truncate || return nothing
+    N = wave.fs.forest.N
+    packed = reshape(view(u, s.start+1:length(u)), N, N, N, 2, length(s.blocks))
+    EB.launch_truncation!(EB.CPU(), packed, wave.metric.truncation, wave,
+                          N ÷ (EB.order(wave.element)+1), 2, s.blocks)
     return nothing
 end
 

@@ -1,7 +1,8 @@
 # Manufactured checks for both types of interface. Run on a CPU node
-# with julia -t N,0 --project=. bin/check_enriched_ball.jl [hdiv]
+# with julia -t N,0 --project=. bin/check_enriched_ball.jl [hdiv] [--timing]
 include("binary.jl")
 using Test
+include(joinpath(@__DIR__, "instantaneous_reference.jl"))
 
 function check_ball_problem(h,width;finest=4.)
     wave = ball_wave(h,3,4.;R1=100.,hshell=1.,align=width,finest)
@@ -68,6 +69,19 @@ function check_map(s)
     ab,ba = laplace_product(s,a,b),laplace_product(s,b,a)
     defect = abs(ab-ba)/max(1.,abs(ab),abs(ba))
     println("face check\t",s.width,"\t",length(s.faces),"\t",gap,"\t",defect)
+    # The packed limiter must use the same metric tables and active
+    # blocks as unpacking, truncating the entire ball and packing again.
+    raw = similar(u)
+    Threads.@threads for i in eachindex(raw)
+        raw[i] = mod(i, 37)
+    end
+    old = copy(raw)
+    truncate_state!(field_state(old, s.inner), s.inner.wave)
+    transfer_outer!(s, old, s.low, Val(false))
+    truncate_state!(s.low, s.outer.wave)
+    transfer_outer!(s, old, s.low, Val(true))
+    enriched_limit!(raw, nothing, s, 0.)
+    @test raw == old
     @test gap < 1e-8
     @test defect < 1e-10
 end
@@ -86,6 +100,26 @@ function check_force(s)
     fresh = Base.invokelatest(accepted_forces,p,u,t)
     @test dyn.scratch.last === last
     @test all(k->fresh[k].a==state[k].a,1:2)
+    # Compare a full closure solve, including every trial at both bodies.
+    reference = similar(s.base)
+    scratch = projection_scratch(p.wave, p.tables)
+    dense!(r, b, problem, jets) = reference_rates!(r, b, problem, jets, scratch)
+    refstate = EB.solve_instant!(reference, s.base, p, u, t, dense!)
+    @test refstate == state
+    @test reference == field_state(rate, p)
+    if "--timing" in ARGS
+        # Warm both paths on the same arrays. The wave RHS in s.base
+        # stays fixed, so these times cover just the force closure.
+        run!(assembly) = EB.solve_instant!(reference, s.base, p, u, t, assembly)
+        run!(EB.sourced_rates!)
+        run!(dense!)
+        for _ in 1:3
+            fast = @elapsed run!(EB.sourced_rates!)
+            dense = @elapsed run!(dense!)
+            println("closure seconds\t", fast, "\t", dense)
+            @test reference == field_state(rate, p)
+        end
+    end
     function residual(h)
         shifted = EB.displace(state,h)
         fu = field_state(u,p) .+ h .* field_state(rate,p)
@@ -104,7 +138,8 @@ function check_enrichment(h)
     for w in (3.,4.)
         println(stderr,"constructing h=1/$h, width=$w"); flush(stderr)
         s = Base.invokelatest(check_ball_problem,h,w)
-        @testset "M7 h=1/$h width $w" begin
+        @testset "The M7 interface preserves the operator at h=1/$h, width $w" begin
+            # Detect missing subfaces, a wrong metric slot or a changed force closure.
             println(stderr,"testing manufactured data"); flush(stderr)
             Base.invokelatest(check_map,s)
             println(stderr,"finished manufactured data"); flush(stderr)
@@ -113,4 +148,7 @@ function check_enrichment(h)
         flush(stdout)
     end
 end
-abspath(PROGRAM_FILE)==(@__FILE__) && check_enrichment(isempty(ARGS) ? 4 : parse(Int,first(ARGS)))
+if abspath(PROGRAM_FILE) == (@__FILE__)
+    hs = filter(!=("--timing"), ARGS)
+    check_enrichment(isempty(hs) ? 4 : parse(Int, only(hs)))
+end

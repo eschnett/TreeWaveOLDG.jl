@@ -24,10 +24,10 @@ function lift_data(p,state,kind)
     return initial_state(p.wave,data)
 end
 
-function first_source!(dest,p,state,src)
+function first_source!(dest,p,state,src,scratch)
     supports=map(ParticleSupport,p.models,state)
     project_source!(dest,p.wave,p.tables,src,supports;ball=(p.window.centre,p.window.R₂),
-                    rnear=p.rnear,sourceball=p.sourceball,scratch=p.scratch,var=1,factor=1)
+                    rnear=p.rnear,sourceball=p.sourceball,scratch,var=1,factor=1)
     if p.continuous
         TW.average_shared!(TW.statearray(dest,p.wave.fs),p.shared,1,Val(TW.order(p.wave.element)+1))
     end
@@ -111,6 +111,7 @@ function force_transfer(hdiv,phase,accelerated; corrected=true,dtdiv=1,degree=3,
     else
         translation_reference(p,uniform,false)
     end
+    scratch = corrected ? projection_scratch(wave,p.tables) : nothing
     function rhs!(du,u,_,t)
         state=path.path(t)
         base=similar(u)
@@ -121,7 +122,7 @@ function force_transfer(hdiv,phase,accelerated; corrected=true,dtdiv=1,degree=3,
             # the higher-coefficient increment. Replace only the first source.
             g1=gridvar(du,wave,1)
             fill!(g1,0.)
-            first_source!(du,anchor,state,first(TW.instant_sources(anchor,state)))
+            first_source!(du,anchor,state,first(TW.instant_sources(anchor,state)),scratch)
             C=lift_data(p,state,:first_rate)
             g1 .+= gridvar(base,wave,1) .+ gridvar(C,wave,2) .- gridvar(C,wave,1)
         end

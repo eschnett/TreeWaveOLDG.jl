@@ -123,7 +123,8 @@ function InspiralProblem(wave::WaveProblem{T,3}, models::Tuple, window::Window,
     sourceball = SourceBall(wave, (window.centre, window.R₂); what="InspiralProblem")
     foreach((m, tr) -> check_finest(wave.fs, ParticleSupport(m, tr), "InspiralProblem",
                                     frame), models, trajs)
-    scratch = projection_scratch(wave, tables)
+    scratch = motion isa Instantaneous ? instant_scratch(wave, tables, motion) :
+              projection_scratch(wave, tables)
     shared = SharedNodes(wave.fs, (window.centre, window.R₂), frame)
     return InspiralProblem{T,K,typeof(wave),typeof(tables),typeof(motion),typeof(scratch),
                            typeof(shared),typeof(sourceball)}(wave, frame, models, window,

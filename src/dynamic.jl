@@ -383,7 +383,7 @@ function dynamic_initial_state(p::InspiralProblem{T}; t::Real=0, retarded=nothin
     u = inspiral_initial_state(p; t, retarded)
     iszero(handover(m, T(t))) && return u
     for _ in 1:passes
-        trajs = trajectories(m, p, u, T(t))
+        trajs = trajectories(p, u, t)
         u = inspiral_initial_state(p; t, retarded, trajs)
     end
     return u

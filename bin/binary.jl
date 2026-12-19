@@ -65,7 +65,7 @@
 # Every `every` steps it prints one row per quantity, `bin/dynamic.jl`'s
 # columns:
 #
-# - the orbit (`orbit_diagnostics`, with the solved `a` and `ȧ`): `d`,
+# - the orbit (`orbit_diagnostics`, with last-stage `a` and `ȧ`): `d`,
 #   `ddot`, `phase`, `omega`, `energy`, its order `v⁴` (`energy4`), the
 #   centre of mass's distance from `o` (`com`) and the momentum's norm
 #   (`momentum`);
@@ -87,6 +87,10 @@
 #   `ä` as the step's last solve fitted it (`alpha<k>`, `beta<k>`, along
 #   the predictor's `ä` and `ȧ`) and its running mean (`malpha<k>`,
 #   `mbeta<k>`), which `--source-addot=corrected` adds;
+# - for the instantaneous split, `projections` counts jerk trials.
+#   `projection_seconds` includes planning and the final full assembly
+#   when the trials were local. `--accepted-forces` adds scalar and total
+#   force components, acceleration and effective mass at the accepted state.
 # - what the step's last solve did: `iterations`, `projections`,
 #   `residual`, and `dmh<k>`, `‖J_ää − MγI‖/M` of particle `k` with the
 #   Jacobian it used, which may have been kept; every `jevery` in time the
@@ -141,23 +145,7 @@ function binary_comm()
     return MPI.COMM_WORLD
 end
 
-# The logged jets belong to the last RK stage. Reconstruct the scalar
-# and total RHS at the accepted z,v and grid remainders separately, without
-# advancing the grid or overwriting the stage's closure diagnostics.
-function accepted_forces(p,u,t)
-    tw = TreeWaveOLDG
-    state = tw.solve_instant!(nothing,nothing,p,u,t; acceleration_only=true)
-    dyn = p.motion.motion
-    return ntuple(2) do k
-        tr = state[k]
-        phi,pi = tw.grid_moments(p,field_state(u,p),state,k)
-        Fa,Qa = tw.instant_analytic_force(p,state,k,dyn.rule)
-        scalar = Fa + SVector(phi[1],phi[2],phi[3]) - tr.v*pi
-        ext = tw.pair_force(dyn.interaction,p.models,map(s->s.z,state),k)
-        total = scalar + ext - tr.v*dot(tr.v,ext)
-        (; scalar,total,a=tr.a,mass=p.models[k].M₀+Qa+lorentz_factor(tr.v)*phi[4])
-    end
-end
+using TreeWaveOLDG: accepted_forces
 
 function binary_main()
     withbackend((backend, _) -> binary_evolve(backend), option("backend", "cpu"), "f64")
@@ -232,6 +220,7 @@ function binary_evolve(backend)
     outer = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), particle_motion; order)
     space = iszero(width) ? nothing : enriched_ball(outer,width,hdiv,finest)
     p = space===nothing ? outer : space.inner
+    dt = space === nothing ? oldg_timestep(wave; cfl) : enriched_timestep(space, cfl)
     retarded = Window(o, rx1, rx2; continuity=4)
     ck = checkpoint_options(comm)
     resumed = read_checkpoint(ck, p.wave.fs)
@@ -239,7 +228,6 @@ function binary_evolve(backend)
          space!==nothing ? enriched_initial(space,retarded) :
          prescribed ? inspiral_initial_state(p; retarded) :
          dynamic_initial_state(p; retarded)
-    dt = oldg_timestep(wave; cfl)
     integ = space===nothing ? inspiral_integrator(p, u0, 0.0, tend; dt) :
             enriched_integrator(space,u0,tend,dt)
     if resumed !== nothing
@@ -301,6 +289,8 @@ function binary_evolve(backend)
         zs, vs = map(first, zv), map(last, zv)
         jets = prescribed ? past.path(t) :
                (motion.scratch.last === nothing ? past.path(t) : motion.scratch.last.trajs)
+        # E4 needs both a and jerk. Keep the pair from one stage, since
+        # the separate accepted-state solve supplies only a.
         od = orbit_diagnostics(ms, f, zs, vs, map(j -> j.a, jets), map(j -> j.ȧ, jets))
         for (name, value) in (("d", od.d), ("ddot", od.ddot), ("phase", od.phase),
                               ("omega", od.omega), ("energy", od.energy),

@@ -1,10 +1,13 @@
 using ForwardDiff
-using LinearAlgebra: norm, tr
+using LinearAlgebra: dot, norm, tr
 using StaticArrays: SVector
 
 include(joinpath(@__DIR__, "..", "bin", "m7_baseline.jl"))
+include(joinpath(@__DIR__, "..", "bin", "enriched_ball.jl"))
+include(joinpath(@__DIR__, "..", "bin", "instantaneous_reference.jl"))
 
 @testset "M7 baseline preserves the production checkpoint options" begin
+    # A changed implicit argument would reject an archived restart.
     for h in (4,6,8)
         old = split("--levels=3 --w0=4 --R1=100 --hshell=1 --rx1=200 --rx2=210 " *
                     "--tend=96.5 --every=1 --inspiral --instantaneous --truncate-first " *
@@ -19,7 +22,8 @@ include(joinpath(@__DIR__, "..", "bin", "m7_baseline.jl"))
     @test "--tend=96.5" ∉ args
 end
 
-@testset "Independent field and momentum sources" begin
+@testset "Both grid sources differentiate the prescribed split" begin
+    # Equating K with DH hides a wrong first source on a circle.
     c = SVector(0., 0., 0.)
     model = ParticleModel(; Q=0.05, ℓ=0.03, M=1.)
     window = Window(c, 0.8, 1.6; continuity=4)
@@ -61,7 +65,8 @@ end
     @test B ≈ lap-particle_density(model,x,actual.z,actual.v)-dk atol=1e-13
 end
 
-@testset "Relative binary predictor" begin
+@testset "The binary snap differentiates the relative frequency too" begin
+    # Freezing the frequency misses its radial derivative.
     p = BinaryProxy(0.16)
     s1 = Trajectory(; z=SVector(.58,.02,.03), v=SVector(.01,.2,0.), a=SVector(-.08,.01,0.))
     s2 = Trajectory(; z=SVector(-.42,.08,.01), v=SVector(-.02,-.18,0.), a=SVector(.07,.02,.01))
@@ -78,7 +83,8 @@ end
     @test a.ä ≈ ForwardDiff.derivative(jerk,0.)
 end
 
-@testset "Independent split in plane extraction and first-source projection" begin
+@testset "Extraction uses K and the first-source limiter leaves the second rate alone" begin
+    # Using DH for extraction or limiting both rates together changes the fields.
     c = SVector(2.,2.,2.)
     s = Trajectory(; z=c+SVector(.11,.08,-.03), v=SVector(.08,.15,.01),
                    a=SVector(-.06,.01,.02), ȧ=SVector(.03,-.02,.01))
@@ -112,9 +118,14 @@ end
     @test norm(var(projected,1)-var(original,1)) > 1e-10
     @test var(projected,1) ≈ var(tmp,2)
     @test var(projected,2) == var(original,2)
+    du = similar(u)
+    inspiral_rhs!(du, u, p, 0.)
+    @test field_state(du, p) == projected
+    @test projected == reference_rates!(similar(base), base, p, (s,))
 end
 
-@testset "Instantaneous radial and tangential predictor" begin
+@testset "Relative jerk and snap include tangential motion" begin
+    # Freezing the inferred drag coefficient gives the wrong snap.
     r, u, g = SVector(1.,.04,.01), SVector(-.001,.4,.015), SVector(-.16,-.008,.002)
     jets = (Trajectory(; z=r/2, v=u/2, a=g/2), Trajectory(; z=-r/2, v=-u/2, a=-g/2))
     a,b = TreeWaveOLDG.proxy_fields(RelativeForceProxy(),jets)
@@ -123,4 +134,105 @@ end
     @test a.ȧ ≈ jerk(0.)
     @test a.ä ≈ (jerk(1e-5)-jerk(-1e-5))/(2e-5) rtol=1e-8
     @test_throws DomainError TreeWaveOLDG.relative_jerk(SVector(1.,0.,0.),SVector(.3,0.,0.),g)
+end
+
+@testset "The instantaneous closure initializes and differentiates the full force" begin
+    # A zero onset used to select the old jet solve during initialization.
+    # Cross two block faces and include a one-body force absent from M7.
+    c = SVector(2., 2., 2.)
+    wave = WaveProblem(wave_forest(Float64, Val(3), 3, 2; roots=4, L=4.), Element(Float64, 3))
+    model = ParticleModel(; Q=.04, M=1., ℓ=.04)
+    force = SpringForce(c, .12)
+    past = circular_motion(c, .48, .2)
+    dyn = Dynamic((force,), past; onset=0.)
+    split = Instantaneous(dyn, HarmonicProxy(.16); truncate_first=true)
+    p = InspiralProblem(wave, (model,), Window(c, .8, 1.5; continuity=4), split)
+    initial = inspiral_initial_state(p)
+    jets = EB.trajectories(p, initial, 0.)
+    expected = inspiral_initial_state(p; trajs=jets)
+    @test expected != initial
+    u = dynamic_initial_state(p; passes=1)
+    @test u == expected
+
+    du = similar(u)
+    inspiral_rhs!(du, u, p, 0.)
+    record = dyn.scratch.last
+    state = record.trajs
+    tr = only(state)
+    @test record.residual < 3e-10
+    @test record.jerk_residual < 3e-10
+    @test only(particle_state(du, p)) == (tr.v, tr.a)
+    f = only(EB.accepted_forces(p, u, 0.))
+    @test dyn.scratch.last === record
+    @test f.a == tr.a
+    external = force(tr.z, tr.v)
+    @test f.total ≈ f.scalar + external - tr.v*dot(tr.v, external)
+    @test f.total ≈ f.mass * EB.lorentz_factor(tr.v) * tr.a atol=3e-10
+
+    # Restricting the trial projection must leave both grid moments
+    # bitwise identical, even where the support crosses a block corner.
+    plan = EB.instant_plan(p, state)
+    trial = EB.trial_plan(p, plan)
+    @test trial !== nothing
+    @test length(trial.shared.blocks) < length(p.shared.blocks)
+    base = similar(field_state(u, p))
+    wave_rhs!(base, field_state(u, p), wave, 0.)
+    full = reference_rates!(similar(base), base, p, state)
+    localrate = EB.sourced_rates!(fill(NaN, length(base)), base, p, state, plan, trial)
+    @test EB.grid_moments(p, localrate, state, 1) == EB.grid_moments(p, full, state, 1)
+    @test field_state(du, p) == full
+
+    # Differentiate along the returned grid rate. Dropping either source
+    # from the jerk solve changes this derivative even at zero residual.
+    function residual(h)
+        shifted = EB.displace(state, h)
+        field = field_state(u, p) .+ h .* field_state(du, p)
+        mt = EB.grid_moments(p, field, shifted, 1)
+        return EB.instant_equation(p, shifted, 1, h, past.path(h), mt)
+    end
+    h = 2.5e-5
+    @test norm((residual(h) - residual(-h))/(2h)) < 1e-8
+end
+
+@testset "The degree exchange preserves quadratics in both directions" begin
+    # A transposed face, a missing subface area or a gradient sent along
+    # the wrong axis can pass a constant-field check.
+    low, high = Element(Float64, 3), Element(Float64, 5)
+    function nodes(offset, n)
+        FaceNodes(ntuple(i -> offset+i, n), ntuple(i -> offset+i+n, n))
+    end
+    poly(x, y) = 1 + 2x - y + x*y + 3y^2
+    outer = vec([poly(x, y) for x in low.nodes, y in low.nodes])
+    for r in (1, 2), gradient in (false, true)
+        f = InterfaceFace(2, nodes(0, 16), nodes(32, 16), InteriorTrace[])
+        lo = zeros(64)
+        hi = ntuple(_ -> zeros(144*r^2), 3)
+        out = gradient ? f.normal : f.field
+        inner = gradient ? hi[2] : hi[1]
+        lo[collect(out.own)] .= outer
+        for j in 0:r-1, i in 0:r-1
+            offset = 144 * (i+r*j)
+            P, R = face_maps(low, high, r, i, j)
+            ch = InteriorTrace(nodes(offset, 36), nodes(offset+72, 36), P, R)
+            push!(f.children, ch)
+            into = gradient ? ch.normal : ch.field
+            xs(q) = [(x+1+2q)/r-1 for x in high.nodes]
+            inner[collect(into.own)] .= vec([poly(x,y) for x in xs(i), y in xs(j)])
+        end
+        exchange_degree!([f], lo, gradient ? hi : inner, Val(gradient))
+        @test lo[collect(out.ghost)] ≈ outer atol=1e-13
+        for ch in f.children
+            into = gradient ? ch.normal : ch.field
+            @test inner[collect(into.ghost)] ≈ inner[collect(into.own)] atol=1e-13
+        end
+    end
+end
+
+@testset "The M7 step is preserved and unsafe quintic steps are rejected" begin
+    # Scaling only by the cubic degree underestimates the inner CFL.
+    brick(k) = (; wave=WaveProblem(wave_forest(Float64, Val(3), k, 2; roots=2, L=4.),
+                                  Element(Float64, k)))
+    s = (; outer=brick(3), inner=brick(5))
+    @test enriched_timestep(s, .5) == oldg_timestep(s.outer.wave; cfl=.5)
+    @test_throws ArgumentError enriched_timestep(s, 1.3)
 end

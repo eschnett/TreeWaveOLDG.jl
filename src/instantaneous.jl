@@ -44,11 +44,11 @@ end
 """
     RelativeForceProxy()
 
-Experimental equal-mass predictor for nonradial relative motion. Infer
+M7 equal-mass predictor for nonradial relative motion. Infer
 the radial and tangential acceleration coefficients from the instantaneous
 relative state. Use their local inverse-cube scaling to predict a jerk
 and differentiate that whole prediction along its own direction for the
-next coefficient. See "Leading errors in the instantaneous split" in
+next coefficient. See "The instantaneous M7 split" in
 `CODE.md` for the model, measurements, and limitations.
 """
 struct RelativeForceProxy end
@@ -176,9 +176,18 @@ end
     G = coefficient_field(s.mixed[i],x)
     return W*(val(part(G))-part(val(G)))
 end
-@inline function instant_term(i,s::InstantSource{2},x,W,g,l)
-    c = s.spatial[i]
-    G = coefficient_field(s.mixed[i],x)
+paired_source(s::InstantSource{1,C,S,W}) where {C,S,W} =
+    InstantSource{:both,C,S,W}(s.mixed, s.spatial, s.w)
+projection_type(::InstantSource{:both}, ::Type{T}) where T = SVector{2,T}
+
+@inline function instant_term(i, s::InstantSource{:both}, x, W, g, l)
+    G = coefficient_field(s.mixed[i], x)
+    return SVector(W*(val(part(G))-part(val(G))), second_term(s.spatial[i], x, W, g, l, G))
+end
+@inline function instant_term(i, s::InstantSource{2}, x, W, g, l)
+    return second_term(s.spatial[i], x, W, g, l, coefficient_field(s.mixed[i], x))
+end
+@inline function second_term(c, x, W, g, l, G)
     f = W*(spatial_bracket(c,x)-part(part(G)))
     iszero(g) && iszero(l) && return f
     d = dual_actual(zero(W),one(W))
@@ -186,7 +195,7 @@ end
 end
 @noinline function (s::InstantSource)(x)
     W,g,l = window_terms(s.w,x)
-    iszero(W) && return zero(W)
+    iszero(W) && return zero(projection_type(s, typeof(W)))
     return _sum_particles(instant_term,Val(length(s.mixed)),s,x,W,g,l)
 end
 
@@ -256,48 +265,167 @@ function grid_moments(p,field,state,k)
     return read(1),read(2)[4]
 end
 
+# Force and inertial mass at a given state, shared by the closure and
+# the accepted-state diagnostic. The external force includes both the
+# one-body term and the interaction.
+function instant_force(p, state, k, moments)
+    m = p.motion.motion
+    model, tr = p.models[k], state[k]
+    phi, pi = moments
+    F, Q = instant_analytic_force(p, state, k, m.rule)
+    scalar = F + (SVector(phi[1], phi[2], phi[3]) - tr.v*pi)
+    mass = model.M₀ + (Q + lorentz_factor(tr.v)*phi[4])
+    external = m.external[k](tr.z, tr.v) +
+               pair_force(m.interaction, p.models, map(s -> s.z, state), k)
+    return (; scalar, mass, external)
+end
+
+# Reconstruct at the accepted z,v and remainders without replacing the
+# last RK stage's acceleration and jerk in the solver diagnostics.
+function accepted_forces(p, u, t)
+    state = solve_instant!(nothing, nothing, p, u, t; acceleration_only=true)
+    return map(eachindex(state)) do k
+        tr = state[k]
+        moments = grid_moments(p, field_state(u, p), state, k)
+        (; scalar, mass, external) = instant_force(p, state, k, moments)
+        total = scalar + external - tr.v*dot(tr.v, external)
+        (; scalar, total, a=tr.a, mass)
+    end
+end
+
 function instant_equation(p,state,k,t,past,moments)
     m = p.motion.motion
     model,tr = p.models[k],state[k]
-    phi,pi = moments
-    F,Q = instant_analytic_force(p,state,k,m.rule)
-    F += SVector(phi[1],phi[2],phi[3])-tr.v*pi
-    γ = lorentz_factor(tr.v)
-    Q += γ*phi[4]
-    external = m.external[k](tr.z,tr.v) +
-               pair_force(m.interaction,p.models,map(s -> s.z,state),k)
-    residual = (model.M₀+Q)*γ*tr.a-F-external+tr.v*dot(tr.v,external)
+    (; scalar, mass, external) = instant_force(p, state, k, moments)
+    residual = mass*lorentz_factor(tr.v)*tr.a - scalar - external +
+               tr.v*dot(tr.v,external)
     σ = handover(m,t)
     return σ*residual+(1-σ)*model.M*(tr.a-past[k].a)
 end
 
-# Project each source independently on the original support-split rules.
-# Averaging and the momentum limiter act in the same order here and in
-# the rate differentiated by the force closure.
-function sourced_rates!(rates,base,p,state)
-    sources = instant_sources(p,state)
-    supports = map(ParticleSupport,p.models,state)
-    fill!(rates,zero(eltype(rates)))
-    for i in 1:2
-        project_source!(rates,p.wave,p.tables,sources[i],supports;
-                        ball=(p.window.centre,p.window.R₂),rnear=p.rnear,
-                        sourceball=p.sourceball,scratch=p.scratch,var=i,factor=1)
-        if p.continuous
-            average_shared!(statearray(rates,p.wave.fs),p.shared,i,Val(order(p.wave.element)+1))
+# The support boxes and quadrature rules depend on z,v only. They
+# therefore stay fixed for both sources and all trials of a stage.
+function instant_plan(p, state)
+    supports = map(ParticleSupport, p.models, state)
+    return projection_plan(p.wave, p.tables, supports, p.sourceball.region,
+                           p.rnear; sourceball=p.sourceball)
+end
+
+function instant_scratch(wave::WaveProblem{T}, tables, motion) where T
+    backend = get_backend(wave.fs.work)
+    V = backend isa CPU ? SVector{2,T} : T
+    points = projection_scratch(wave, tables, V)
+    base = motion.motion isa Prescribed ? allocate(backend, T, statelength(wave.fs)) : nothing
+    return (; points, base)
+end
+
+# Continuous readout reaches one neighbour in each direction. Element
+# truncation can then use every node of that neighbour, and source
+# averaging can reach one more neighbour, including across corners.
+# A box padded by two element widths thus covers the entire dependency.
+# Restrict only the single-rank Cartesian solve. Use the full plan if
+# a readout neighbour might lie outside the source ball's blocks.
+function trial_plan(p, plan)
+    direct(plan.fs) && p.wave.metric === nothing || return nothing
+    h = plan.hₑ
+    c, R = plan.region
+    all(s -> norm(s.z-c) + s.ℓ + sqrt(3)*h < R, plan.particles) || return nothing
+    function needed(x, halfwidth)
+        any(plan.particles) do s
+            maximum(abs, x-s.z) <= s.ℓ + halfwidth + 2h + sqrt(eps(h))*h
         end
     end
-    p.motion.truncate_first && truncate_variable!(rates, p.wave, 1)
-    rates .+= base
-    truncate_state!(rates,p.wave)
+    P1 = order(p.wave.element) + 1
+    function keep(item)
+        b, e = item[1], item[2]
+        lo, hi = element_box(plan.origins[b], plan.spacings[b], e, Val(P1), Val(3))
+        return needed((lo+hi)/2, h/2)
+    end
+    sn = p.shared
+    ids = filter(eachindex(sn.blocks)) do i
+        b = sn.blocks[i]
+        a = plan.spacings[b] * plan.fs.forest.N / 2
+        needed(SVector(plan.origins[b]) .+ a, a)
+    end
+    blocks = sn.blocks[ids]
+    selected = BitSet(blocks)
+    upper = map(u -> map(b -> b in selected ? b : 0, u), sn.upper[ids])
+    shared = SharedNodes(blocks, upper, Int32.(blocks), map(u -> Int32.(u), upper),
+                         sn.remote, sn.comm)
+    subset = (; plan..., near=filter(keep, plan.near),
+              graded=map(list -> filter(keep, list), plan.graded),
+              far=filter(keep, plan.far))
+    return (; subset, shared)
+end
+
+function project_instant!(a, p, state, plan)
+    sources = instant_sources(p, state)
+    factor = one(eltype(a))
+    if plan.backend isa CPU
+        # Use the explicit far list so trial projections can omit elements.
+        S = paired_source(first(sources))
+        project_far_list!(a, plan, p.tables, S, p.scratch.points, factor, Val(:both))
+        project_graded!(a, plan, p.tables, S, factor, Val(:both))
+        project_near!(a, plan, p.tables, S, factor, Val(:both))
+    else
+        for i in 1:2
+            project_far!(a, plan, p.tables, sources[i], p.scratch.points, factor, i)
+            project_graded!(a, plan, p.tables, sources[i], factor, i)
+            project_near!(a, plan, p.tables, sources[i], factor, i)
+        end
+    end
+    synchronize(plan.backend)
+    return nothing
+end
+
+# A trial writes just the selected blocks. No value outside them is
+# read until the full assembly at convergence.
+function sourced_rates!(rates, base, p, state, plan=instant_plan(p, state), trial=nothing)
+    a = statearray(rates, p.wave.fs)
+    shared = trial === nothing ? p.shared : trial.shared
+    blocks = shared.blocks
+    P1 = order(p.wave.element) + 1
+    E = p.wave.fs.forest.N ÷ P1
+    if trial === nothing
+        fill!(rates, zero(eltype(rates)))
+    else
+        Threads.@threads for b in blocks
+            fill!(selectdim(a, 5, b), zero(eltype(rates)))
+        end
+    end
+    project_instant!(a, p, state, trial === nothing ? plan : trial.subset)
+    if p.continuous
+        for i in 1:2
+            average_shared!(a, shared, i, Val(P1))
+        end
+    end
+    if trial === nothing
+        p.motion.truncate_first && truncate_variable!(rates, p.wave, 1)
+        rates .+= base
+        truncate_state!(rates, p.wave)
+    else
+        limit(i) = p.wave.truncate &&
+            launch_truncation!(plan.backend, a, p.wave.element, p.wave, E, i, blocks)
+        p.motion.truncate_first && limit(1)
+        ua = statearray(base, p.wave.fs)
+        Threads.@threads for b in blocks
+            selectdim(a, 5, b) .+= selectdim(ua, 5, b)
+        end
+        limit(2)
+    end
     return rates
 end
 
 function differentiated_moments(p,fu,state,k)
     m,tr = p.models[k],state[k]
     support = ParticleSupport(m,tr)
-    dt = dual_actual(zero(eltype(tr.z)),one(eltype(tr.z)))
-    shifted = only(displace((tr,),dt))
-    kernel(x) = part.(density_kernel(m,x,shifted))
+    # density_kernel takes a radial derivative inside the time derivative.
+    # Let ForwardDiff order both tags, independently of the H,K tags.
+    function kernel(x)
+        ForwardDiff.derivative(zero(eltype(tr.z))) do dt
+            density_kernel(m, x, only(displace((tr,), dt)))
+        end
+    end
     read(i) = pairing(p.wave,p.tables,fu,kernel,support;var=i,continuous=p.continuous)
     return read(1),read(2)[4]
 end
@@ -326,6 +454,11 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
         return jerk ? Trajectory(;s.z,s.v,s.a,ȧ=s.ȧ-delta) :
                       Trajectory(;s.z,s.v,a=s.a-delta,ȧ=s.ȧ)
     end
+    # Custom assemblers (e.g. the degree experiment) can have nonlocal
+    # projections of their own and always receive a full assembly.
+    planned = !acceleration_only && assemble_rates! === sourced_rates!
+    plan = planned ? tally(() -> instant_plan(p, state), dyn.scratch, :projection) : nothing
+    trial = planned ? tally(() -> trial_plan(p, plan), dyn.scratch, :projection) : nothing
     counts = Int[]
     residuals = eltype(u)[]
     for jerk in (false,true)
@@ -334,7 +467,13 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
         geometric = jerk ? map(k -> differentiated_moments(p,fu,state,k),inds) : nothing
         for iter in 1:24
             if jerk
-                tally(() -> assemble_rates!(rates,base,p,state),dyn.scratch,:projection)
+                tally(dyn.scratch, :projection) do
+                    if planned
+                        sourced_rates!(rates, base, p, state, plan, trial)
+                    else
+                        assemble_rates!(rates, base, p, state)
+                    end
+                end
                 rates_at_body = map(k -> grid_moments(p,rates,state,k),inds)
                 errors = map(inds) do k
                     function equation(dt)
@@ -359,6 +498,9 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
             state = map(k -> corrected(state[k],SVector{3}(step[3k-2:3k]),jerk),inds)
         end
     end
+    if trial !== nothing
+        tally(() -> sourced_rates!(rates, base, p, state, plan), dyn.scratch, :projection)
+    end
     dyn.scratch.last = (;trajs=state,t,iterations=sum(counts),projections=last(counts),
                         residual=first(residuals),jerk_residual=last(residuals))
     return state
@@ -366,18 +508,17 @@ end
 
 function instant_rhs!(du,u,p,t)
     fu,fdu = field_state(u,p),field_state(du,p)
-    wave_rhs!(fdu,fu,p.wave,t)
     m = p.motion.motion
     if m isa Dynamic
+        wave_rhs!(fdu,fu,p.wave,t)
         sc = m.scratch
         sc.w === nothing && (sc.w=similar(fu))
         state = tally(() -> solve_instant!(sc.w,fdu,p,u,t),sc,:solve)
         copyto!(fdu,sc.w)
     else
         state = m.path(t)
-        # The wave rate in fdu is needed until the two projections finish.
-        base = copy(fdu)
-        sourced_rates!(fdu,base,p,state)
+        wave_rhs!(p.scratch.base, fu, p.wave, t)
+        sourced_rates!(fdu, p.scratch.base, p, state)
     end
     set_particle_states!(du,p,map(last,particle_state(u,p)),map(s -> s.a,state))
     return nothing
