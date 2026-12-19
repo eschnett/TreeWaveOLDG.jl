@@ -2,6 +2,23 @@ using ForwardDiff
 using LinearAlgebra: norm, tr
 using StaticArrays: SVector
 
+include(joinpath(@__DIR__, "..", "bin", "m7_baseline.jl"))
+
+@testset "M7 baseline preserves the production checkpoint options" begin
+    for h in (4,6,8)
+        old = split("--levels=3 --w0=4 --R1=100 --hshell=1 --rx1=200 --rx2=210 " *
+                    "--tend=96.5 --every=1 --inspiral --instantaneous --truncate-first " *
+                    "--relative-proxy --accepted-forces --hdiv=$h --degree-width=3")
+        args = h==4 ? ["--m7-baseline"] : ["--hdiv=$h", "--m7-baseline"]
+        @test sort(expand_m7_baseline!(args)) == sort(old)
+    end
+    overrides = ["--tend=8", "--v=0.25", "--degree-width=3", "--q2=0.006"]
+    @test expand_m7_baseline!(copy(overrides)) == overrides
+    args = expand_m7_baseline!(["--m7-baseline"; overrides])
+    @test all(a->count(==(a),args)==1,overrides)
+    @test "--tend=96.5" ∉ args
+end
+
 @testset "Independent field and momentum sources" begin
     c = SVector(0., 0., 0.)
     model = ParticleModel(; Q=0.05, ℓ=0.03, M=1.)

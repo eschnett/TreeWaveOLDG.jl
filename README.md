@@ -210,7 +210,24 @@ errors and forces to rounding:
 julia --project=. -t 4,0 bin/prescribed.jl --path=hyperbolic --hdiv=2 --levels=3 --tend=0.25 --ball --R1=48
 ```
 
-A particle can also move under its forces, its acceleration and the
+For new binary inspirals, including the higher-power study, use
+`--m7-baseline`. It selects the instantaneous field and momentum split,
+the relative-force predictor, projection of the first source and local
+quintic elements of half-width 3. It starts from the inspiralling past
+and hands over to the full force over one orbit. The default mesh is
+$d/4$. For example, on one full 192-core CPU node from the staged
+project with fresh output paths, the fine reference run is
+
+```bash
+julia --project=. -t 192,0 bin/binary.jl --m7-baseline --hdiv=8 --flux=flux.tsv --checkpoint=checkpoints > rows.tsv
+```
+
+This is a long production run. For the Slurm wrapper, restart options
+and measurements see [the five-period comparison](CODE.md#five-radial-periods-with-local-quintic-elements).
+Explicit options such as `--v`, `--q2` and `--tend` override the preset.
+The original M7 job specifications retain the earlier method.
+
+In the original method a particle moves under its forces, its acceleration and the
 acceleration's first two derivatives solved together at each stage, and
 two of them form the binary of the first run, held by a Newtonian force
 and started in the ball from the retarded field of an assumed past of

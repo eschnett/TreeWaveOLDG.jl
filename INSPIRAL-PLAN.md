@@ -234,6 +234,15 @@ interaction's order `v⁴` and the radial frequency "Diagnostics", and
 the series, the flux balance, the eccentricity and the phase's
 convergence under "The orbits" in "Measured results".
 
+**Baseline for subsequent binary studies (2026-12-19).** Use the
+[instantaneous M7 repeat](CODE.md#five-radial-periods-with-local-quintic-elements)
+via `bin/binary.jl --m7-baseline`. Keep the local quintic half-width 3,
+standard 1.25–2.5 window, relative-force predictor, projected first
+source and accepted-state force diagnostics when changing the physical
+parameters to increase the radiated power. The $d/8$ repeat is the fine
+reference. The signs of the inter-mesh phase differences preclude a
+Richardson order estimate for this run.
+
 ## M8: The particles in the seven-patch ball
 
 **Status:** M8a and M8b done (2026-11-11), M8c done (2026-11-14), M8d

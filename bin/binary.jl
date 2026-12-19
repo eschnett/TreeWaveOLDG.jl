@@ -12,7 +12,12 @@
 #         [--checkpoint=DIR] [--restart-from=DIR] [--walltime=SECONDS] \
 #         [--ckevery=7200] [--stop-at-step=N] [--inspiral] [--instantaneous]
 #         [--truncate-first] [--relative-proxy] [--accepted-forces]
-#         [--degree-width=0] [--finest=w0]
+#         [--degree-width=0] [--finest=w0] [--m7-baseline]
+#
+# For new inspirals start with --m7-baseline (bin/m7_baseline.jl).
+# This selects the five-period instantaneous method on one CPU rank.
+# Explicit values override the baseline, e.g. --hdiv=8 or --v=0.25.
+# Give flux and checkpoint paths for each run.
 #
 # Two particles of `M = 1`, `Q = ±√0.005`, `ℓ = 10⁻³`, at separation 1, each
 # at speed `v`, on `binary_circular_motion`'s circle about the centre
@@ -115,6 +120,8 @@
 # `--fluxevery` (`bin/waves_io.jl`), with the retarded field's beside it
 # only with `--prescribed`.
 
+include(joinpath(@__DIR__, "m7_baseline.jl"))
+abspath(PROGRAM_FILE)==(@__FILE__) && expand_m7_baseline!(ARGS)
 include(joinpath(@__DIR__, "prescribed.jl"))
 include(joinpath(@__DIR__, "enriched_ball.jl"))
 using TreeWaveOLDG: lorentz_factor, other_force, rank_reduce, resume_integrator!,

@@ -6,7 +6,7 @@
 # Positional arguments are run name, hdiv, checkpoint wall seconds,
 # previous job ID or new, end time (96.5 for five periods, 44
 # for one, 8 for sensitivities), then --degree-width, --finest or
-# --window if needed. For five periods supply --degree-width=3.
+# --window if needed. Five periods default to the M7 baseline.
 # Stage this beside Project.toml, the original Trillium M7 manifest,
 # src/, bin/, ext/, and SimWatch's slurm-status.sh before submitting.
 # On Fir and Nibi also request --exclusive --mem=0 and put the site
@@ -21,12 +21,15 @@ endtime=$5
 shift 5
 case "$endtime" in
   96.5)
-    [[ $# == 1 && $1 == --degree-width=3 && $hdiv =~ ^(4|6|8)$ ]] || {
+    [[ ( $# == 0 || ( $# == 1 && $1 == --degree-width=3 ) ) && $hdiv =~ ^(4|6|8)$ ]] || {
       echo "five periods require hdiv 4, 6 or 8 and --degree-width=3" >&2
       exit 1
     }
-    study=tw-m7-five-dec14 ;;
-  44|8) study=tw-m7-period-dec12 ;;
+    study=tw-m7-five-dec14
+    args=(--m7-baseline --hdiv="$hdiv") ;;
+  44|8)
+    study=tw-m7-period-dec12
+    args=(--levels=3 --w0=4 --R1=100 --hshell=1 --rx1=200 --rx2=210 --tend="$endtime" --every=1 --inspiral --instantaneous --truncate-first --relative-proxy --accepted-forces --hdiv="$hdiv") ;;
   *) echo "expected an end time of 96.5, 44 or 8" >&2; exit 1 ;;
 esac
 dir="$SCRATCH/claude/$study/$name/$SLURM_JOB_ID"
@@ -49,7 +52,6 @@ case "$site" in
 esac
 export JULIA_DEPOT_PATH="$dir/depot:$PWD/depot:$depot:" JULIA_NUM_PRECOMPILE_TASKS=8
 mkdir -p "$dir/depot"
-args=(--levels=3 --w0=4 --R1=100 --hshell=1 --rx1=200 --rx2=210 --tend="$endtime" --every=1 --inspiral --instantaneous --truncate-first --relative-proxy --accepted-forces --hdiv="$hdiv")
 if [[ $resume != new ]]; then args+=(--restart-from="$dir/../$resume/checkpoints"); fi
 printf '%s\n' "${args[@]}" "$@" > "$dir/args"
 set +e

@@ -10885,8 +10885,17 @@ averaged 5.96 s per step for steps 2–16, very early in the hand-over.
 The driver exits with code 3 at a requested stop. The pilot checked
 all three exits and completed successfully.
 
-**Production.** Use `jobs/m7_period.sh local8 8 SECONDS new 96.5
---degree-width=3` and likewise for `local4` and `local6`, replacing
+**Production baseline.** New binary studies use `bin/binary.jl
+--m7-baseline` on a single CPU rank. The preset expands to the Fir
+options before checkpoint validation. Supply `--hdiv=4` (default),
+`--hdiv=6` or `--hdiv=8` and separate flux and checkpoint paths.
+Explicit parameters override preset values. Invocations without
+the preset retain their previous behavior. Trillium job 3162928
+checked all three expanded checkpoint signatures against the
+archived Fir arguments and passed the instantaneous split tests.
+
+Use `jobs/m7_period.sh local8 8 SECONDS new 96.5` for the five-period
+Slurm job and likewise for `local4` and `local6`, replacing
 `SECONDS` by the allocation time less 1200 s. The driver writes
 checkpoints every two hours and before reaching that budget.
 For a continuation replace `new` by the preceding job ID.
@@ -10936,6 +10945,13 @@ resolutions. Symmetry jobs 641435 and 641446 checked the phase at
 shared time samples. Trillium job 3162838 reduced the full series
 and ran the original orbit analysis on both datasets. The historical
 report reproduced the archived Symmetry report byte for byte.
+
+**Orbital radius.** Each particle has radius $r=d/2$ about the
+instantaneous midpoint. In the $d/8$ baseline the separation goes
+from $1$ at $t=0$ to $0.992010025777$ at $t=96.5$. Thus the orbital
+radius goes from $0.5$ to $0.496005012889$, a decrease of 0.799%.
+The published $d/8$ run ended at radius $0.496005210252$.
+This includes the hand-over and the short interval after period five.
 
 **Shrinkage.** In each cell the first number is published M7 and
 the second is the new run. The first table gives the mean separation
