@@ -10,7 +10,14 @@
 #         [--ell=1e-3] [--source-addot=solved] [--tau=2] [--window=1.25,2.5] \
 #         [--q2=0.005] [--oz=0.0093] [--predictor-drag=0] [--mpi] \
 #         [--checkpoint=DIR] [--restart-from=DIR] [--walltime=SECONDS] \
-#         [--ckevery=7200] [--stop-at-step=N] [--inspiral]
+#         [--ckevery=7200] [--stop-at-step=N] [--inspiral] [--instantaneous]
+#         [--truncate-first] [--relative-proxy] [--accepted-forces]
+#         [--degree-width=0] [--finest=w0] [--m7-baseline]
+#
+# For new inspirals start with --m7-baseline (bin/m7_baseline.jl).
+# This selects the five-period instantaneous method on one CPU rank.
+# Explicit values override the baseline, e.g. --hdiv=8 or --v=0.25.
+# Give flux and checkpoint paths for each run.
 #
 # Two particles of `M = 1`, `Q = ±√0.005`, `ℓ = 10⁻³`, at separation 1, each
 # at speed `v`, on `binary_circular_motion`'s circle about the centre
@@ -58,7 +65,7 @@
 # Every `every` steps it prints one row per quantity, `bin/dynamic.jl`'s
 # columns:
 #
-# - the orbit (`orbit_diagnostics`, with the solved `a` and `ȧ`): `d`,
+# - the orbit (`orbit_diagnostics`, with last-stage `a` and `ȧ`): `d`,
 #   `ddot`, `phase`, `omega`, `energy`, its order `v⁴` (`energy4`), the
 #   centre of mass's distance from `o` (`com`) and the momentum's norm
 #   (`momentum`);
@@ -80,6 +87,10 @@
 #   `ä` as the step's last solve fitted it (`alpha<k>`, `beta<k>`, along
 #   the predictor's `ä` and `ȧ`) and its running mean (`malpha<k>`,
 #   `mbeta<k>`), which `--source-addot=corrected` adds;
+# - for the instantaneous split, `projections` counts jerk trials.
+#   `projection_seconds` includes planning and the final full assembly
+#   when the trials were local. `--accepted-forces` adds scalar and total
+#   force components, acceleration and effective mass at the accepted state.
 # - what the step's last solve did: `iterations`, `projections`,
 #   `residual`, and `dmh<k>`, `‖J_ää − MγI‖/M` of particle `k` with the
 #   Jacobian it used, which may have been kept; every `jevery` in time the
@@ -113,7 +124,10 @@
 # `--fluxevery` (`bin/waves_io.jl`), with the retarded field's beside it
 # only with `--prescribed`.
 
+include(joinpath(@__DIR__, "m7_baseline.jl"))
+abspath(PROGRAM_FILE)==(@__FILE__) && expand_m7_baseline!(ARGS)
 include(joinpath(@__DIR__, "prescribed.jl"))
+include(joinpath(@__DIR__, "enriched_ball.jl"))
 using TreeWaveOLDG: lorentz_factor, other_force, rank_reduce, resume_integrator!,
                     solve_state, solve_state!
 using LinearAlgebra: I, cross, opnorm
@@ -130,6 +144,8 @@ function binary_comm()
     QUIET[] = MPI.Comm_rank(MPI.COMM_WORLD) != 0
     return MPI.COMM_WORLD
 end
+
+using TreeWaveOLDG: accepted_forces
 
 function binary_main()
     withbackend((backend, _) -> binary_evolve(backend), option("backend", "cpu"), "f64")
@@ -168,7 +184,16 @@ function binary_evolve(backend)
     comm = binary_comm()
     start = time()
     P = 3
-    wave = ball_wave(hdiv, levels, w0; R1, hshell=parse(Float64, hs), P, backend, comm)
+    width = parse(Float64,option("degree-width","0"))
+    finest = parse(Float64,option("finest",string(w0)))
+    width>=0 || error("negative enrichment width")
+    if width>0
+        backend isa TreeWaveOLDG.CPU && comm===nothing && !prescribed && onset>0 &&
+            "--instantaneous" in ARGS && "--truncate-first" in ARGS ||
+            error("degree enrichment requires a single-rank CPU instantaneous projected binary with hand-over")
+    end
+    wave = ball_wave(hdiv, levels, w0; R1, hshell=parse(Float64, hs), P, backend, comm,
+                     align=width, finest)
     o = SVector(OFFSET[1], OFFSET[2], parse(Float64, option("oz", string(OFFSET[3]))))
     q2 = parse(Float64, option("q2", "0.005"))
     q = sqrt(q2)
@@ -179,20 +204,42 @@ function binary_evolve(backend)
                      source_addot, source_tau,
                      predictor_external=κ == 0 ? (NoForce(), NoForce()) :
                                         (DipoleDrag(o, q2, κ), DipoleDrag(o, q2, κ)))
-    p = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), motion; order)
+    instant = "--instantaneous" in ARGS
+    if instant
+        order == 3 && κ == 0 && source_addot === :solved || error(
+            "--instantaneous uses its own order-three binary predictor")
+    end
+    truncate_first = "--truncate-first" in ARGS
+    relative = "--relative-proxy" in ARGS
+    accepted = "--accepted-forces" in ARGS
+    accepted && (!instant || prescribed) && error("--accepted-forces needs dynamic --instantaneous")
+    (truncate_first || relative) && !instant && throw(ArgumentError(
+        "--truncate-first and --relative-proxy require --instantaneous"))
+    proxy = relative ? RelativeForceProxy() : BinaryProxy(Ω^2*d0^3)
+    particle_motion = instant ? Instantaneous(motion, proxy; truncate_first) : motion
+    outer = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), particle_motion; order)
+    space = iszero(width) ? nothing : enriched_ball(outer,width,hdiv,finest)
+    p = space===nothing ? outer : space.inner
+    dt = space === nothing ? oldg_timestep(wave; cfl) : enriched_timestep(space, cfl)
     retarded = Window(o, rx1, rx2; continuity=4)
     ck = checkpoint_options(comm)
     resumed = read_checkpoint(ck, p.wave.fs)
     u0 = resumed !== nothing ? resumed.u :
+         space!==nothing ? enriched_initial(space,retarded) :
          prescribed ? inspiral_initial_state(p; retarded) :
          dynamic_initial_state(p; retarded)
-    dt = oldg_timestep(p.wave; cfl)
-    integ = inspiral_integrator(p, u0, 0.0, tend; dt)
+    integ = space===nothing ? inspiral_integrator(p, u0, 0.0, tend; dt) :
+            enriched_integrator(space,u0,tend,dt)
     if resumed !== nothing
         resume_integrator!(integ, resumed.u, resumed.nstep)
-        prescribed || solve_state!(motion, resumed.solve)
+        (prescribed || instant) || solve_state!(motion, resumed.solve)
     end
-    tag = (prescribed ? "circle" : "binary", hdiv, levels, w0, order)
+    label = prescribed ? "circle" : "binary"
+    instant && (label *= "-instantaneous")
+    relative && (label *= "-relative")
+    truncate_first && (label *= "-projected")
+    width>0 && (label *= "-quintic$width")
+    tag = (label, hdiv, levels, w0, order)
     QUIET[] || println(join(("threads", "motion", "hdiv", "levels", "w0", "order", "t",
                              "quantity", "value"), '\t'))
     emit(tag..., 0.0, "G", f.G)
@@ -213,16 +260,21 @@ function binary_evolve(backend)
     emit(tag..., 0.0, "source_addot_corrected", source_addot === :corrected ? 1 : 0)
     emit(tag..., 0.0, "source_tau", source_tau)
     emit(tag..., 0.0, "predictor_drag", κ)
-    emit(tag..., 0.0, "nodes", rank_reduce(+, p.wave.fs, statelength(p.wave.fs) ÷ 2))
+    emit(tag..., 0.0, "nodes", rank_reduce(+, p.wave.fs, (length(u0)-12) ÷ 2))
+    width>0 && emit(tag...,0.0,"degree_width",width)
+    finest!=w0 && emit(tag...,0.0,"finest",finest)
     emit(tag..., 0.0, "ranks", comm === nothing ? 1 : MPI.Comm_size(comm))
     emit(tag..., 0.0, "steps", integ.nsteps)
     emit(tag..., 0.0, "dt", integ.dt)
     emit(tag..., 0.0, "setup_seconds", time() - start)
     resumed === nothing || emit(tag..., integ.t, "resumed_step", integ.nstep)
-    fluxes = flux_writer(p, o, prescribed ? retarded : nothing)
+    fluxes = space===nothing ? flux_writer(p, o, prescribed ? retarded : nothing) :
+             enriched_flux_writer(space,o)
+    save_flux() = space===nothing ? write_flux(fluxes,p,integ.u,integ.t,prescribed ? retarded : nothing) :
+                  write_enriched_flux(fluxes,space,integ.u,integ.t)
     kf = max(1, round(Int, parse(Float64, option("fluxevery", "0.0625")) / integ.dt))
     resumed === nothing &&
-        write_flux(fluxes, p, integ.u, integ.t, prescribed ? retarded : nothing)
+        save_flux()
     # The last report's time and jets, and the time of the next fresh
     # Jacobian: a checkpoint carries them.
     previous = Ref{Any}(resumed === nothing ? nothing : resumed.previous)
@@ -237,6 +289,8 @@ function binary_evolve(backend)
         zs, vs = map(first, zv), map(last, zv)
         jets = prescribed ? past.path(t) :
                (motion.scratch.last === nothing ? past.path(t) : motion.scratch.last.trajs)
+        # E4 needs both a and jerk. Keep the pair from one stage, since
+        # the separate accepted-state solve supplies only a.
         od = orbit_diagnostics(ms, f, zs, vs, map(j -> j.a, jets), map(j -> j.ȧ, jets))
         for (name, value) in (("d", od.d), ("ddot", od.ddot), ("phase", od.phase),
                               ("omega", od.omega), ("energy", od.energy),
@@ -252,14 +306,24 @@ function binary_evolve(backend)
             emit(tag..., t, "Ft$k", dot(Fg[k], τ))
             emit(tag..., t, "Fn$k", dot(Fg[k], cross(ρ, τ)))
         end
-        for k in 1:2, (name, s) in (("a", :a), ("ad", :ȧ), ("add", :ä), ("a3", :a⃛),
-                                     ("a4", :a⃜))
+        if accepted
+            forces = accepted_forces(p,u,t)
+            for k in 1:2
+                emit(tag...,t,"mass$k",forces[k].mass)
+                for name in (:scalar,:total,:a), (j,axis) in enumerate("xyz")
+                    emit(tag...,t,"accepted_$(name)$k$axis",getproperty(forces[k],name)[j])
+                end
+            end
+        end
+        jet_columns = instant ? (("a", :a), ("ad", :ȧ)) :
+                      (("a", :a), ("ad", :ȧ), ("add", :ä), ("a3", :a⃛), ("a4", :a⃜))
+        for k in 1:2, (name, s) in jet_columns
             x = getfield(jets[k], s)
             for (i, xyz) in enumerate("xyz")
                 emit(tag..., t, "$name$k$xyz", x[i])
             end
         end
-        if previous[] !== nothing
+        if !instant && previous[] !== nothing
             t₋, jets₋ = previous[]
             for k in 1:2
                 rate = (jets[k].ä - jets₋[k].ä) / (t - t₋)
@@ -267,13 +331,13 @@ function binary_evolve(backend)
                 emit(tag..., t, "jerkgap$k", gap)
             end
         end
-        previous[] = (t, jets)
+        instant || (previous[] = (t, jets))
         for k in 1:2, (name, x) in (("z", zs[k]), ("v", vs[k]))
             for (i, xyz) in enumerate("xyz")
                 emit(tag..., t, "$name$k$xyz", x[i])
             end
         end
-        if !prescribed && motion.scratch.last !== nothing
+        if !instant && !prescribed && motion.scratch.last !== nothing
             for k in 1:2, (i, xyz) in enumerate("xyz")
                 emit(tag..., t, "addp$k$xyz", motion.scratch.last.addot_predicted[k][i])
             end
@@ -284,7 +348,7 @@ function binary_evolve(backend)
                 emit(tag..., t, "mbeta$k", motion.scratch.bias[k][2])
             end
         end
-        if !prescribed && motion.scratch.last !== nothing
+        if !instant && !prescribed && motion.scratch.last !== nothing
             l = motion.scratch.last
             emit(tag..., t, "iterations", l.iterations)
             emit(tag..., t, "projections", l.projections)
@@ -313,6 +377,12 @@ function binary_evolve(backend)
                 end
             end
         end
+        if instant && !prescribed && motion.scratch.last !== nothing
+            record = motion.scratch.last
+            for key in (:iterations, :projections, :residual, :jerk_residual)
+                emit(tag..., t, string(key), getproperty(record, key))
+            end
+        end
         emit(tag..., t, "step_seconds", step_seconds[])
         if !prescribed
             now = solve_seconds(motion)
@@ -331,7 +401,7 @@ function binary_evolve(backend)
     lastck = time()
     steps = 0
     while integ.nstep < integ.nsteps
-        renewed[] = !prescribed && integ.t >= nextfresh[]
+        renewed[] = !instant && !prescribed && integ.t >= nextfresh[]
         if renewed[]
             renew_jacobian!(motion)
             nextfresh[] += jevery
@@ -340,7 +410,7 @@ function binary_evolve(backend)
         step!(integ)
         step_seconds[] = time() - t0
         (integ.nstep % kf == 0 || integ.nstep == integ.nsteps) &&
-            write_flux(fluxes, p, integ.u, integ.t, prescribed ? retarded : nothing)
+            save_flux()
         if integ.nstep % every == 0 || integ.nstep == integ.nsteps
             report(integ.u, integ.t)
         end
@@ -356,7 +426,10 @@ function binary_evolve(backend)
                                  ck.walltime, now - lastck > ck.every))
         stop |= integ.nstep == ck.stopat
         if stop || due
-            write_checkpoint(ck, integ, prescribed ? nothing : solve_state(motion),
+            # The instantaneous closure is recomputed from u. Its last
+            # stage diagnostics are not restart state.
+            saved_solve = (prescribed || instant) ? nothing : solve_state(motion)
+            write_checkpoint(ck, integ, saved_solve,
                              previous[], nextfresh[])
             lastck = time()
             emit(tag..., integ.t, "checkpoint_step", integ.nstep)
@@ -449,4 +522,4 @@ function read_checkpoint(ck, fs)
     return c
 end
 
-binary_main()
+abspath(PROGRAM_FILE)==(@__FILE__) && binary_main()

@@ -378,12 +378,12 @@ take the jump from the past's jets to the solved ones (`CODE.md`,
 """
 function dynamic_initial_state(p::InspiralProblem{T}; t::Real=0, retarded=nothing,
                                passes::Integer=3) where {T}
-    m = p.motion
+    m = p.motion isa Instantaneous ? p.motion.motion : p.motion
     m isa Dynamic || throw(ArgumentError("dynamic_initial_state takes a Dynamic motion"))
     u = inspiral_initial_state(p; t, retarded)
     iszero(handover(m, T(t))) && return u
     for _ in 1:passes
-        trajs = trajectories(m, p, u, T(t))
+        trajs = trajectories(p, u, t)
         u = inspiral_initial_state(p; t, retarded, trajs)
     end
     return u

@@ -639,24 +639,32 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   across the face, a few steps, and its impulse is tens to hundreds of
   times radiation reaction; a sample every `1/8` misses it, as M3's did
   ("Prescribed paths").
+- **Use `bin/binary.jl --m7-baseline` for new binary studies** on one
+  CPU rank, with `--hdiv=4`, `6` or `8` and distinct output paths.
+  It selects the instantaneous split, relative-force predictor, projected
+  first source and quintic cube. The old `--source-addot=predicted`
+  changes a different closure. Both sources and their limiters must enter
+  the differentiated force. Pair the logged stage jerk with its stage
+  acceleration for energy. For accepted force use `accepted_total`
+  (“The instantaneous M7 split”, “Local quintic elements on the M7 ball”).
 - **A path's jets may jump during a run only from `a⃜` up.** The source
   is the residual of `WΨ̂` along the jets at each stage, and `Ψ̂` and
   `∂_tΨ̂` hold them through `a⃛`. A jump there after `t = 0` is an
   impulse in time that no stage sees, and the window then sends out a
   pulse that no resolution removes; at `t = 0` the data take the jump.
   A ramp that ends during the run needs `n₂ ≥ 4` ("Assumed pasts").
-- **A dynamic particle's solve reads `wave_rhs!`'s rate of `v` before the
+- **The legacy dynamic solve reads `wave_rhs!`'s rate of `v` before the
   source is subtracted.** `inspiral_rhs!` calls `rhs_trajectories`
   between `wave_rhs!` and the projection; do not move it after the
   projection, and keep `source_pairing` choosing the projection's rule
   per element, or the solve reads another source than the evolution
   writes ("The equations of motion").
-- **A dynamic particle's solved `ä` jumps at a face crossing,** by up to
+- **A legacy dynamic particle's solved `ä` jumps at a face crossing,** by up to
   three times itself at `d/4` while the support straddles an element
   face, halving with `hₑ`; it is noise there, not an instability, and
   `jerkgap` measures it. Read `ä`'s trend away from the faces ("The
   binary" under "Measured results").
-- **A dynamic binary's charge is bounded at order 3:** above
+- **The legacy dynamic binary's charge is bounded at order 3:** above
   `q² ≈ 0.02` (`M = 1`, `d = 1`, the window `1.25–2.5`) its separation
   oscillates at `ω ≈ 8` and grows, from the solved `ä` in the source,
   which the predictor's `a⃛` and `a⃜` do not follow.

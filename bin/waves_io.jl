@@ -93,9 +93,9 @@ function write_flux(w, p, u, t, retarded)
         ∇Φ = Vector{SVector{3,Float64}}(undef, n)
         Threads.@threads for j in 1:n
             x = w.ex.points[j]
-            Π[j] = sum(k -> retarded_field(p.motion.path, k, p.models[k].Q, x, t)[2],
+            Π[j] = sum(k -> retarded_field(TreeWaveOLDG.retarded_path(p.motion), k, p.models[k].Q, x, t)[2],
                        1:K)
-            ∇Φ[j] = sum(k -> retarded_gradient(p.motion.path, k, p.models[k].Q, x, t),
+            ∇Φ[j] = sum(k -> retarded_gradient(TreeWaveOLDG.retarded_path(p.motion), k, p.models[k].Q, x, t),
                         1:K)
         end
         append!(row, sphere_flux(w.ex, Π, ∇Φ))

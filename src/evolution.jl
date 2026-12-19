@@ -235,9 +235,10 @@ end
 @inline topmode(el::Element, i, J, d, b) = @inbounds el.topmode[i]
 @inline topdual(el::Element, j, J, d, b) = @inbounds el.topdual[j]
 
-@kernel function truncate_kernel!(a, tables, ::Val{P1}, var, ::Val{D}) where {P1,D}
-    J = @index(Global, NTuple)                 # (e1..eD, block)
-    b = J[D + 1]
+@kernel function truncate_kernel!(a, tables, ::Val{P1}, var, ::Val{D},
+                                  blocks) where {P1,D}
+    J = @index(Global, NTuple)                 # (e1..eD, selected block)
+    b = @inbounds blocks[J[D + 1]]
     base = ntuple(d -> (J[d] - 1) * P1, Val(D))
     tensor_truncate!(a, tables, J, b, base, var, Val(P1), Val(D))
 end
@@ -277,15 +278,17 @@ end
 # per-element tables either, and takes the radial pair times the angular
 # projection of `t.factored` (`factored_project!`).
 @kernel function element_truncate_kernel!(a, t, ::Val{P1}, var, ::Val{D},
-                                          E) where {P1,D}
-    J = @index(Global, NTuple)                 # (e1..eD, block)
+                                          E, geometry_blocks) where {P1,D}
+    J = @index(Global, NTuple)                 # (e1..eD, packed block)
     b = J[D + 1]
+    # Only the metric tables use the original block index on a packed ball.
+    g = @inbounds geometry_blocks[b]
     base = ntuple(d -> (J[d] - 1) * P1, Val(D))
-    s = @inbounds t.slot[b]
+    s = @inbounds t.slot[g]
     if s != 0
         element_project!(a, t, J, b, s, base, var, Val(P1), Val(D), E)
     else
-        f = @inbounds t.factored.slot[b]
+        f = @inbounds t.factored.slot[g]
         if f == 0
             tensor_truncate!(a, t.element, J, b, base, var, Val(P1), Val(D))
         else
@@ -1381,7 +1384,9 @@ alone. Does nothing when `p` does not truncate.
 One work item per element applies `Π` one dimension at a time, as a
 rank-one update, on the thread that owns the element's block.
 """
-function truncate_state!(u, p::WaveProblem{T,D}) where {T,D}
+truncate_state!(u, p::WaveProblem) = truncate_variable!(u, p, 2)
+
+function truncate_variable!(u, p::WaveProblem{T,D}, var::Int) where {T,D}
     p.truncate || return u
     ua = statearray(u, p.fs)
     E = p.fs.forest.N ÷ (order(p.element) + 1)
@@ -1390,21 +1395,22 @@ function truncate_state!(u, p::WaveProblem{T,D}) where {T,D}
     # goes through; an element-shaped `ndrange` keeps the block axis last,
     # so each block runs on the thread that owns it there too.
     tables = p.metric === nothing ? p.element : p.metric.truncation
-    launch_truncation!(backend, ua, tables, p, E)
+    launch_truncation!(backend, ua, tables, p, E, var)
     synchronize(backend)
     return u
 end
 
-launch_truncation!(backend, ua, tables, p::WaveProblem{T,D}, E) where {T,D} =
+launch_truncation!(backend, ua, tables, p::WaveProblem{T,D}, E, var=2,
+                   blocks=Base.OneTo(nblocks(p.fs))) where {T,D} =
     TreeAMR.launch_by_owner!(truncate_kernel!, backend, ua, tables,
-                             Val(order(p.element) + 1), 2, p.valD;
-                             ndrange=(ntuple(_ -> E, D)..., nblocks(p.fs)))
+                             Val(order(p.element) + 1), var, p.valD, blocks;
+                             ndrange=(ntuple(_ -> E, D)..., length(blocks)))
 
 launch_truncation!(backend, ua, tables::ElementTruncation, p::WaveProblem{T,D},
-                   E) where {T,D} =
+                   E, var=2, geometry_blocks=Base.OneTo(nblocks(p.fs))) where {T,D} =
     TreeAMR.launch_by_owner!(element_truncate_kernel!, backend, ua, tables,
-                             Val(order(p.element) + 1), 2, p.valD, E;
-                             ndrange=(ntuple(_ -> E, D)..., nblocks(p.fs)))
+                             Val(order(p.element) + 1), var, p.valD, E, geometry_blocks;
+                             ndrange=(ntuple(_ -> E, D)..., length(geometry_blocks)))
 
 """
     truncate_stage!(u, integrator, p::WaveProblem, t)

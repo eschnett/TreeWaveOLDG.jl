@@ -21,14 +21,15 @@
 # `hshell`. `ball_wave` builds the wave problem on that ball, on `backend`, over
 # MPI with a communicator `comm` (`bin/binary.jl`'s `--mpi`).
 
-function ball_layout(hdiv, levels, w0; R1, hshell=nothing)
+function ball_layout(hdiv, levels, w0; R1, hshell=nothing, align=0, finest=w0)
     across = 2w0 * hdiv
     isinteger(across) || error("2 w0 hdiv = $across elements across a level is not whole")
     across = round(Int, across)
-    fits = [e for e in (4, 2) if across % (4e) == 0]
+    fits = [e for e in (4, 2) if across % (4e) == 0 &&
+            isinteger(align*hdiv/e) && (levels==1 || isinteger(finest*hdiv/(2e)))]
     isempty(fits) && error(
         "2 w0 hdiv = $across elements across a level is not a multiple of 4E for E = 2 " *
-        "or 4, so the nested cubes' faces would not fall on block faces; choose another " *
+        "or 4 compatible with the requested interfaces; choose another " *
         "w0 or hdiv")
     E = first(fits)
     n = across ÷ E
@@ -40,10 +41,17 @@ function ball_layout(hdiv, levels, w0; R1, hshell=nothing)
     return (; E, n, Lc, m, hshell=(R1 - Lc) / (m * E))
 end
 
-function ball_wave(hdiv, levels, w0; R1, hshell=nothing, P=3,
+function ball_wave(hdiv, levels, w0; R1, hshell=nothing, P=3, align=0, finest=w0,
                    backend=TreeWaveOLDG.TreeAMR.KernelAbstractions.CPU(), comm=nothing)
-    (; E, n, Lc, m) = ball_layout(hdiv, levels, w0; R1, hshell)
+    (; E, n, Lc, m) = ball_layout(hdiv, levels, w0; R1, hshell, align, finest)
     refined = levels == 1 ? false : nested_cubes(Val(3), n / 2^levels, levels)
+    if finest != w0
+        levels>=2 && 0<finest<2w0 || error("finest must lie within the next coarser cube")
+        # Only move the first refinement boundary. Keep Lc, the other
+        # refinement levels, and the shell discretization unchanged.
+        r = n*finest/(2Lc)
+        refined[end] = ntuple(_->(n/2-r,n/2+r),3)
+    end
     forest, geo = sevenpatch_forest(Float64, P, E; roots=(n, m), Lc=Lc, R1=R1,
                                     refined=refined, comm=comm)
     return WaveProblem(forest, Element(Float64, P); geometry=geo,

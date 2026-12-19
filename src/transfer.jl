@@ -470,6 +470,21 @@ function gauss_rule(f, init, t::TransferTables{T,P1,Q}, lo::SVector{D},
     return acc
 end
 
+# A scalar source contributes to one variable. The instantaneous CPU
+# source returns both components at each point. Preserve the order of
+# every scalar contraction, including the nested support quadrature.
+projection_type(S, ::Type{T}) where T = T
+@inline weight_source(x, weights) = x * weights
+@inline weight_source(x::SVector{2}, weights) = map(w -> x * w, weights)
+@inline function add_projection!(a, node, var, b, value)
+    @inbounds a[node..., var, b] += value
+end
+@inline function add_projection!(a, node, ::Val{:both}, b, value)
+    @inbounds for v in 1:2
+        a[node..., v, b] += value[v]
+    end
+end
+
 # The graded rule over the box `[lo, hi]`: `P S` at the element's nodes,
 # in the order of `element_basis`, by the tensor product of `g`'s points,
 # contracted one dimension at a time as they are visited. Dimension `d`
@@ -477,11 +492,11 @@ end
 # of `d+1:D`; `x` keeps its type, so that inference follows the recursion.
 @inline function tensor_rule(S, g::GaussRule{T,P1,Q}, lo, hi, x::SVector,
                              ::Val{d}) where {T,P1,Q,d}
-    acc = zero(SVector{P1^d,T})
+    acc = zero(SVector{P1^d,projection_type(S, T)})
     for k in 1:Q
         xk = setindex(x, lo[d] + (hi[d] - lo[d]) * (1 + g.nodes[k]) / 2, d)
         column = SVector(ntuple(i -> g.contract[i][k], Val(P1)))
-        acc += d == 1 ? S(xk) * column :
+        acc += d == 1 ? weight_source(S(xk), column) :
                skron(column, tensor_rule(S, g, lo, hi, xk, Val(max(d - 1, 1))))
     end
     return acc
@@ -595,7 +610,7 @@ end
         for K in CartesianIndices(ntuple(_ -> P1, Val(D)))
             node = ntuple(d -> e[d] * P1 + K[d], Val(D))
             local_ = ntuple(d -> base[d] + K[d], Val(D))
-            du[node..., var, b] += factor * scratch[local_..., slot]
+            add_projection!(du, node, var, b, factor * scratch[local_..., slot])
         end
     end
     return nothing
@@ -681,9 +696,10 @@ The scratch array [`project_source!`](@ref) evaluates the source into:
 `E·Q` points per dimension and block, on the field sets' backend. Pass it
 as `scratch` to reuse it across calls.
 """
-function projection_scratch(p::WaveProblem{T,D}, t::TransferTables{T,P1,Q}) where {T,D,P1,Q}
+function projection_scratch(p::WaveProblem{T,D}, t::TransferTables{T,P1,Q},
+                            ::Type{V}=T) where {T,D,P1,Q,V}
     E = p.fs.forest.N ÷ P1
-    return allocate(get_backend(p.fs.work), T, ntuple(_ -> E * Q, D)..., nblocks(p.fs))
+    return allocate(get_backend(p.fs.work), V, ntuple(_ -> E * Q, D)..., nblocks(p.fs))
 end
 
 """
@@ -1101,7 +1117,7 @@ function project_tensor!(dua, plan, t::TransferTables{T,P1}, g::GaussRule, list,
                          var) where {T,P1}
     isempty(list) && return nothing    # and the loop is not compiled
     D = ndims(dua) - 2                 # from the type, so that `Val(D)` is static
-    values = Vector{SVector{P1^D,T}}(undef, length(list))
+    values = Vector{SVector{P1^D,projection_type(S, T)}}(undef, length(list))
     Threads.@threads :dynamic for i in eachindex(list)
         b, e = list[i]
         lo, hi = element_box(plan.origins[b], plan.spacings[b], e, Val(P1), Val(D))
@@ -1131,7 +1147,7 @@ end
     @inbounds b, e = elements[i]
     K = CartesianIndices(ntuple(_ -> P1, Val(D)))[m]
     node = ntuple(d -> e[d] * P1 + K[d], Val(D))
-    @inbounds dua[node..., var, b] += values[i][m]
+    @inbounds add_projection!(dua, node, var, b, values[i][m])
 end
 
 # The near elements, on the host. One element, the one holding the
@@ -1185,19 +1201,20 @@ function project_near_host!(dua, plan, t::TransferTables{T,P1}, S, factor,
     box(i) = near_box(plan, i, Val(P1), Val(D))
     segments, items = near_segments(plan, t, Val(D))
     wₙ = element_weights(t, plan.hₑ, Val(D))
-    values = Vector{typeof(wₙ)}(undef, length(items))
+    init = zero(SVector{P1^D,projection_type(S, T)})
+    values = Vector{typeof(init)}(undef, length(items))
     Threads.@threads :greedy for n in eachindex(items)
         j, k = items[n]
         i = segments[j][1]
         lo, hi = box(i)
-        integrand(x) = S(x) * element_basis(t, lo, hi, x)
-        values[n] = nested_rule(integrand, zero(wₙ), particles[near[i][3]], t, lo, hi,
+        integrand(x) = weight_source(S(x), element_basis(t, lo, hi, x))
+        values[n] = nested_rule(integrand, init, particles[near[i][3]], t, lo, hi,
                                 SVector{1,T}(segments[j][2][k]), Val(D - 1), false)
     end
-    sums = fill(zero(wₙ), length(near))
+    sums = fill(init, length(near))
     n = 0
     for (i, xs, ws) in segments
-        acc = zero(wₙ)
+        acc = init
         for k in eachindex(xs, ws)
             acc += ws[k] * values[n += 1]
         end

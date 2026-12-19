@@ -172,6 +172,9 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
   - [The binary](#the-binary)
   - [The breathing instability](#the-breathing-instability)
   - [The orbits](#the-orbits)
+  - [The instantaneous M7 split](#the-instantaneous-m7-split)
+  - [Local quintic elements on the M7 ball](#local-quintic-elements-on-the-m7-ball)
+  - [Five radial periods with local quintic elements](#five-radial-periods-with-local-quintic-elements)
 - [What carried over from TreeWave, and what did not](#what-carried-over-from-treewave-and-what-did-not)
 - [Possible extensions](#possible-extensions)
 - [Open questions](#open-questions)
@@ -9174,6 +9177,11 @@ questions](#open-questions).
 
 ### The orbits
 
+For the repeat with independent instantaneous field and momentum
+splits, see [Five radial periods with local quintic elements](#five-radial-periods-with-local-quintic-elements).
+That comparison uses each historical phase series with its own
+initial past throughout.
+
 M7's series (`INSPIRAL-PLAN.md`): `bin/binary.jl --inspiral`, the
 binary of [The binary](#the-binary) from the past that already inspirals
 ([Initial data](#initial-data)), at `G = 0.082072`, `d₀ = 1`,
@@ -9280,6 +9288,386 @@ for it stay proposals ([Possible extensions](#possible-extensions)).
 fifth period, and its `Ω` grows linearly, so it leaves the circular
 orbits and its energy against its flux is no balance (1.1 % in the first
 period, 3.3 % in the fourth).
+
+### The instantaneous M7 split
+
+The binary driver selects the independent order-three field and momentum
+split with `--instantaneous --inspiral`. The evolved variables are the
+two grid remainders and each body's position and velocity. Write
+$H=W\sum_b\Psi_b(z_b,v_b,a_b,j_{0b},b_{0b})$, using the original
+finite lab-sliced field, its leading dipole evaluated with the solved
+acceleration. The analytic momentum is $K=D_0 H$. The two grid rates are
+
+$$
+\dot\phi=\pi+(K-DH),\qquad
+\dot\pi=\Delta_h\phi+(\Delta H-\rho-DK).
+$$
+
+Both parenthesized sources go through the original support-split
+projection and shared-node averaging. The momentum rate also goes
+through the momentum truncation used at RK stages. Inside the window,
+the boosted static term obeys
+$\Delta_x\Phi_C-\rho=(v\cdot\nabla_x)^2\Phi_C$. This identity
+uses the finite body at its actual position and velocity.
+
+For the prescribed control, $j_0=-\omega^2v$ and $b_0=-\omega^2a$.
+For the circular-frequency control (`BinaryProxy`), let $r=z_1-z_2$, $u=v_1-v_2$ and
+$g=a_1-a_2$. Use $\lambda=\Omega_0^2(d_0/|r|)^3$, normalized to
+the initial M7 circle. Body 1 has $j_0=-\lambda u/2$ and
+$b_0=-(\lambda g+\dot\lambda u)/2$, with
+$\dot\lambda=-3\lambda(r\cdot u)/|r|^2$. Body 2 takes the opposite
+vectors. This choice follows the local circular frequency scale as the
+separation changes. Both derivatives include the dependence of the
+proxy coefficients on the relative state.
+
+The direction $D_0$ advances $(z,v,a)$ at $(v,a,j_0)$, and $D$ at
+$(v,a,j)$ with the actual jerk. To evaluate $DK$, first displace the
+state along $D$, recompute the proxy at the displaced state, then
+differentiate $H$ along the resulting $D_0$. The mixed partial gives
+$DK$ at fixed spatial position. The solver first zeros the full
+finite-body force residual, with the original bare mass and own static
+field convention. It then zeros the first derivative of the same
+hand-over residual. That derivative includes the moving density
+kernels, the analytic field and momentum, the hand-over weight and
+the projected grid rates evaluated at the trial jerk. Each correction
+divides a body’s residual by $M[(1-\sigma)+\sigma\gamma]$, with
+$\sigma$ the hand-over weight. The solver recomputes the complete
+residual after the correction. The production setting is an absolute tolerance
+of $10^{-10}$ on the largest component of the scaled residual. Each
+stage starts from the prescribed past evaluated at that time.
+
+Initial data add $H_{\rm old}-H$ and $K_{\rm old}-K$ to the original
+retarded-past remainders before nodal momentum truncation. This keeps
+the physical initial prescription, including its finite-size correction.
+At fixed mesh the limiter can remove a different highest mode of
+the new momentum remainder. If the force is already active at the
+start, each initial-data pass solves the instantaneous equation again
+before changing the split.
+
+**Production predictor.** For a nonradial equal-mass binary let $s=(r\cdot u)/r^2$,
+$u_\perp=u-sr$, $g_a=a_1-a_2$,
+$B=(g_a\cdot u_\perp)/|u_\perp|^2$ and
+$L=-(g_a-Bu)\cdot r/r^2$. Assume the two coefficients of the in-plane
+acceleration $-Lr+Bu$ locally vary as $|r|^{-3}$. Differentiating that
+model gives relative jerk $J=-Lu+3Lsr+Bg_a-3Bsu$. Use $(J/2,-J/2)$
+for the two bodies. The next proxy coefficient is the chain derivative
+of the *entire instantaneous* $J(r,u,g_a)$ in the direction $(u,g_a,J)$.
+This differentiates the inferred coefficients. The predictor needs
+nonzero transverse relative velocity, and projects out any independent
+out-of-plane acceleration in its fit. Putting the solved jerk directly
+in the order-two field would bring its actual time derivative into
+$DH$. The fitted predictor keeps the differentiated force closure at
+the level of jerk.
+
+#### Leading errors in the instantaneous split
+
+Write $g=H_e-H$ and $k=K_e-K$, with subscript $e$ denoting the
+prescribed exact-jet split on the same path. The exact change in the two
+remainder variables is $(g,k)$. Substituting it in the two remainder
+equations recovers $(Dg,Dk)$. In particular, for an instantaneous
+function of $(z,v,a)$ the first source is
+$S_1=(D_0-D)H=\sum_b(j_{0b}-j_b)\cdot\partial_{a_b}H$.
+The derivative here includes the acceleration dependence of the proxy
+coefficients. Both source terms are essential for this identity.
+
+When $\ell\ll h$, the leading lab-slice jerk mismatch contributes an
+angular term of order $r$ to the field near a particle. Its gradient
+can give a force error independent of $h$. A mismatch confined to the
+order-three coefficient gives an $r^2$ term and a gradient error of
+order $h$. These estimates apply to an unresolved body. The transfer
+requires $2\ell<h$. A small field difference alone gives no bound on
+the force at a crossing.
+
+The momentum limiter $T$ removes the top element mode. For the
+projection $P$ including shared-node averaging, the unfiltered first
+rate $\pi_h+PS_1$ would accumulate $(1-T)PS_1$ in the field. The
+baseline uses $\pi_h+TPS_1$ at every trial and in the final grid rate.
+It also limits the momentum rate before force readout and retains
+the state limiter after RK stage combinations. The latter removes
+roundoff introduced by the combinations and keeps the checkpoint
+convention. The [control experiments](HISTORY.md#developing-the-instantaneous-m7-split)
+document the single- and two-frequency paths, the
+[force at a crossing](HISTORY.md#force-accuracy-at-an-element-crossing)
+and the limits of the cubic approximation.
+
+**Assembly and tests.** The particle positions and velocities fix the
+support quadrature for a stage. Both sources use one projection plan.
+The CPU evaluates the mixed field once per point for both components.
+On the single-rank Cartesian brick, a trial jerk needs only the rates
+read by the force. Continuous readout reaches one adjacent element in
+each direction. The element projector mixes its nodes, so averaging
+the source requires a second layer, including edges and corners.
+The full assembly at convergence supplies the integrator. Distributed
+and curved grids and custom assemblers retain full trial assemblies.
+
+`test/instantaneous_tests.jl` compares the two projected rates with
+independent scalar projections and checks the differentiated residual
+by a centred difference along the returned grid and particle rates.
+It also checks initialization at zero onset, a nonzero external force,
+and field and normal-gradient exchange for one or four subfaces.
+`bin/check_enriched_ball.jl` checks the quadratic Laplacian, symmetry
+of the operator, the packed limiter and the full binary force solve.
+Pass `4 --timing` for three paired solve timings at $d/4$ after warm-up.
+The production log's `projections` column counts trials in the last
+stage. Its `projection_seconds` includes planning and the final full
+assembly across all stages since the previous report.
+
+### Local quintic elements on the M7 ball
+
+`--m7-baseline` combines `RelativeForceProxy` and `--truncate-first`
+with a half-width 3 quintic cube. The [one-period comparison](HISTORY.md#one-radial-period-with-local-quintic-elements)
+at $d/4$ and $d/6$ gives a peak phase difference of $3.59\times10^{-8}$
+rad with enrichment and $1.81\times10^{-6}$ rad with the same split
+on cubic elements. The degree change accounts for most of the gain.
+
+**Spatial operator.** `bin/enriched_ball.jl` places a quintic Cartesian
+cube of half-width 3 or 4 at the origin. This version uses native cubic
+quadrature outside it, including the nested levels and curved shells.
+The periodic prototype above used quintic quadrature everywhere. On the
+ball the grid state packs the two remainders on the inner blocks, the
+two particles' positions and velocities and the two remainders on the
+active exterior blocks. The two temporary wave workspaces communicate
+before each gradient and divergence pass. The exterior's covered blocks
+never enter the integrator or checkpoint. All six faces of the inner
+brick have their ghost values replaced before each derivative.
+
+Let $P_i$ evaluate a cubic face trace at the quintic nodes on subface
+$i$, with one subface on a matching mesh and four at the first 2:1
+refinement boundary. Given the diagonal GLL face weights $W_c,W_{f,i}$
+including the physical area, the incoming cubic trace of fine data is
+
+$$
+  \sum_i W_c^{-1} P_i^T W_{f,i} f_i .
+$$
+
+Using this pair for both the field and the normal gradient makes the
+internal surface terms cancel in the discrete integration by parts.
+The adjoint preserves polynomials through degree two on the coarse
+side. The standard stage truncations retain momentum through degree four
+inside and degree two outside. At $d/6$ the width-3 interface needs
+blocks with two elements per axis. This changes the grouping of
+elements while keeping the physical element widths. The single-rank
+CPU implementation requires the analytic window and an element of
+clearance inside the enriched cube. Thus the full source projection,
+averaging, and both differentiated particle pairings use the inner
+space. At every trial jerk the two sourced inner rates include the
+wave contribution after face exchange. Only the converged rates enter
+RK4. Initial data use the same physical past on both meshes and apply
+both remainder changes before limiting. The source window remains
+$C^4$. The extraction uses the original quadrature on every sphere
+and reads each point from its active element. Even the sphere at 4
+has points inside the width-3 cube.
+
+`--cfl` sets the outer step. With equal element widths, the quintic
+CFL is $(6/4)^2$ times the cubic value. The driver checks both actual
+spacings and rejects inner CFL values above 2.25. This leaves margin
+below the uniform-grid RK4 estimate $5/\sqrt{3}$ and preserves M7's
+$h/32$ step (outer CFL 0.5, inner 1.125). This check is not a stability
+proof for the coupled problem.
+
+**Diagnostics.** `--accepted-forces` solves for $a$ at the accepted
+state and records the scalar and total forces and effective mass.
+It stops before the jerk solve and leaves last-stage diagnostics
+untouched. Total force includes the one-body external term and the
+pair interaction. The order-four energy needs both acceleration and
+jerk, so `energy` and `energy4` use the pair from the last RK stage
+with the accepted positions and velocities, as in the archived runs.
+The analysis resolves the force along the inward separation direction
+and the normalized transverse component of the relative velocity.
+`bin/m7_period.jl` compares at common times and at each body's
+coordinate-face crossings from both trajectories, located with cubic
+Hermite interpolation of positions and velocities. Force values at
+those times use four-point interpolation. Differences include the
+response of the orbit. They estimate sensitivity or inter-resolution
+disagreement, not absolute continuum errors. The earlier cubic control
+logged the grid force in the oblique basis of the inward radius,
+velocity and their cross product. Its total-force estimate inverts
+that basis and uses the logged **last-stage** acceleration in the
+analytic part. On the new runs the analysis compares that procedure
+with direct accepted-state measurements.
+
+### Five radial periods with local quintic elements
+
+The new series repeats [The orbits](#the-orbits) from $t=0$ to
+$96.5$ on each mesh. It uses the later inspiralling past, its
+one-orbit hand-over, $M=1$, opposite charges with $q^2=0.005$,
+$\ell=0.001$, $d_0=1$, speed $0.2$ and the 1.25–2.5 window.
+The instantaneous split uses `RelativeForceProxy`, projects the first
+source into the momentum space and raises the field degree to five
+in the cube of half-width 3. The mesh extends to outer radius 100.
+The extraction radii are unchanged. The step is $h/32$, with orbit and accepted
+total force every step and sphere fluxes every $1/16$. The solver
+snapshot is `0596d6f` with the same Julia 1.13.4 and TreeAMR 0.3.3
+environment as the one-period tests.
+
+**Production baseline.** New binary studies use `bin/binary.jl
+--m7-baseline` on a single CPU rank. The preset expands to the Fir
+options before checkpoint validation. Supply `--hdiv=4` (default),
+`--hdiv=6` or `--hdiv=8` and separate flux and checkpoint paths.
+Explicit parameters override preset values. Invocations without
+the preset select the individual options. The [run history](HISTORY.md#the-five-period-m7-runs-and-reduction)
+gives the restart checks, job identities, timing and reproduction commands.
+
+**Comparison convention.** `bin/m7_five.jl` uses the mean and
+four-point interpolation conventions of `bin/orbits.jl`. For phase
+both pairs use the $d/4$ times and the order uses the signed ratio
+at the last such sample in each period. A separate column gives the
+order at the interpolated endpoint. The force differences use the
+coarser mesh of each pair and the crossing times of both meshes.
+These measure inter-resolution differences in the accepted total
+force. The published series has no corresponding accepted force
+records.
+
+The published phase series uses the three archived Symmetry runs
+together, including the circle correction to the energies already
+applied by `bin/collect_m7.py`. The new series uses the Trillium past
+at all resolutions. Each series uses its own initial radial frequency.
+The original Trillium runs provide a separate comparison with the
+same past as the new series through five periods at $d/4$ and $d/6$
+and two at $d/8$. See [the historical series](#the-orbits) and
+the [past comparison](HISTORY.md#developing-the-instantaneous-m7-split).
+The initial separation rates differ slightly, $-8.186429022468496\times10^{-5}$
+on Symmetry and $-8.186164610243002\times10^{-5}$ on Trillium.
+
+**Five-period results.** In every period the peak phase differences
+between meshes were smaller than in published M7. In period five
+they were smaller by factors of 298 for $d/4$ versus $d/6$ and 28.7
+for $d/6$ versus $d/8$. The endpoint differences have opposite signs for
+the two pairs in every period, so the three meshes give no positive
+convergence order by the original test. The data establish better
+agreement under refinement. They leave open the size of the error
+shared by the three meshes.
+
+**Orbital radius.** Each particle has radius $r=d/2$ about the
+instantaneous midpoint. In the $d/8$ baseline the separation goes
+from $1$ at $t=0$ to $0.992010025777$ at $t=96.5$. Thus the orbital
+radius goes from $0.5$ to $0.496005012889$, a decrease of 0.799%.
+The published $d/8$ run ended at radius $0.496005210252$.
+This includes the hand-over and the short interval after period five.
+
+**Shrinkage.** In each cell the first number is published M7 and
+the second is the new run. The first table gives the mean separation
+rate in units of $10^{-5}$. The second gives
+$\langle\dot d\rangle/\langle\dot d_c\rangle-1$ in the same units.
+A negative residual means slower shrinkage than the circular model.
+
+| Period | $d/4$ | $d/6$ | $d/8$ |
+|---:|---:|---:|---:|
+| 1 | −8.219106 → −8.217602 | −8.217360 → −8.217605 | −8.216947 → −8.217609 |
+| 2 | −8.239569 → −8.238814 | −8.238166 → −8.238841 | −8.238359 → −8.238842 |
+| 3 | −8.260821 → −8.260089 | −8.258922 → −8.260115 | −8.259627 → −8.260120 |
+| 4 | −8.281967 → −8.281400 | −8.280968 → −8.281439 | −8.280909 → −8.281443 |
+| 5 | −8.305065 → −8.302724 | −8.302465 → −8.302796 | −8.302250 → −8.302784 |
+
+| Period | $d/4$ | $d/6$ | $d/8$ |
+|---:|---:|---:|---:|
+| 1 | +16.9 → −1.32 | −4.27 → −1.29 | −9.32 → −1.27 |
+| 2 | +6.88 → −2.17 | −10.1 → −1.84 | −7.70 → −1.86 |
+| 3 | +4.80 → −3.93 | −18.1 → −3.62 | −9.52 → −3.59 |
+| 4 | −0.21 → −6.93 | −12.1 → −6.51 | −12.8 → −6.45 |
+| 5 | +16.6 → −11.5 | −14.5 → −10.6 | −17.1 → −10.8 |
+
+The largest absolute $d/6$ to $d/8$ change of the mean rate fell
+from $7.05\times10^{-9}$ to $1.19\times10^{-10}$. Using interpolated
+separation differences at the exact period boundaries instead gives
+$7.10\times10^{-9}$ and $5.09\times10^{-11}$. The new fine meshes agree
+more closely with each other than with the circular model. Their
+residuals average $-4.78\times10^{-5}$ and $-4.79\times10^{-5}$.
+Both grow in magnitude over the five periods. This comparison alone
+cannot attribute that trend to the model or to numerical error.
+
+**Eccentricity.** Fit the fixed initial radial frequency and the
+quadratic trend from hand-over through $t=96.5$. The two fine
+results agree to the displayed digits.
+
+| Mesh | Published | New |
+|---|---:|---:|
+| $d/4$ | 1.0293e-5 | 9.9370e-6 |
+| $d/6$ | 1.0008e-5 | 9.9435e-6 |
+| $d/8$ | 9.9852e-6 | 9.9435e-6 |
+
+**Phase.** Peak absolute phase differences are in radians. The last
+two columns are the signed differences at the exact period endpoint
+for the new runs.
+
+| Period | Published $4-6$ | New $4-6$ | Published $6-8$ | New $6-8$ | End $4-6$ | End $6-8$ |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 5.935e-6 | 3.595e-8 | 1.913e-7 | 9.723e-10 | +3.596e-8 | −2.504e-10 |
+| 2 | 1.230e-5 | 5.196e-8 | 7.869e-7 | 3.938e-9 | +5.143e-8 | −3.828e-9 |
+| 3 | 2.056e-5 | 7.349e-8 | 1.062e-6 | 9.410e-9 | +6.196e-8 | −9.037e-9 |
+| 4 | 3.013e-5 | 1.034e-7 | 4.583e-7 | 1.764e-8 | +6.538e-8 | −1.764e-8 |
+| 5 | 4.074e-5 | 1.366e-7 | 7.344e-7 | 2.560e-8 | +6.312e-8 | −2.502e-8 |
+
+The last sampled endpoints have the same signs. Restricting both
+pairs to the times they share exactly, spaced by $1/64$, changes
+the new peaks by at most $2.18\times10^{-11}$ and $4.23\times10^{-13}$
+rad. Interpolation is immaterial at this scale.
+
+The phase still changes appreciably between methods. With the same
+past the peak change at $d/6$ reaches $1.42\times10^{-5}$ rad in
+period five. At $d/8$ the changes with the same past are
+$1.01\times10^{-6}$ and $2.92\times10^{-6}$ rad in the first two
+periods. The complete published $d/8$ run differs from the new one
+by $1.01\times10^{-5}$ rad in period five, including the change of
+past. The small new mesh differences provide no absolute reference
+for deciding how much of these shifts belongs to either method.
+
+**Force and work.** Each row gives peak absolute differences between
+the new runs at the indicated resolutions. The last two columns
+restrict the comparison to the body crossing a face. There were 412
+events across the first mesh pair and 578 across the second.
+
+| Mesh pair | Period | Radial | Tangential | Crossing radial | Crossing tangential |
+|---|---:|---:|---:|---:|---:|
+| $d/4,d/6$ | 1 | 1.16e-8 | 1.23e-8 | 6.28e-9 | 1.12e-8 |
+| | 2 | 7.78e-9 | 1.00e-8 | 7.19e-9 | 8.42e-9 |
+| | 3 | 9.80e-9 | 9.33e-9 | 8.89e-9 | 7.09e-9 |
+| | 4 | 1.00e-8 | 1.22e-8 | 9.52e-9 | 1.20e-8 |
+| | 5 | 1.08e-8 | 1.43e-8 | 1.04e-8 | 1.25e-8 |
+| $d/6,d/8$ | 1 | 5.65e-9 | 8.85e-9 | 4.82e-9 | 7.74e-9 |
+| | 2 | 6.01e-9 | 1.22e-8 | 5.65e-9 | 1.21e-8 |
+| | 3 | 6.60e-9 | 7.45e-9 | 4.96e-9 | 7.08e-9 |
+| | 4 | 3.91e-9 | 9.44e-9 | 3.28e-9 | 9.40e-9 |
+| | 5 | 5.47e-9 | 1.03e-8 | 5.27e-9 | 9.19e-9 |
+
+The radial differences fall for every period. The tangential
+differences do not fall uniformly. In period two the fine pair has
+a larger tangential difference than the coarse pair and nearly the
+entire peak occurs at crossings. Over five periods the maximum
+mechanical work defects are $1.32\times10^{-9}$, $1.31\times10^{-9}$
+and $1.31\times10^{-9}$. The accepted force-equation residual peaks
+at $1.01\times10^{-10}$ at all three resolutions. These checks do
+not demonstrate convergence of the force to an absolute tolerance.
+
+**Energy and flux.** Each cell gives the ratio of mean outward
+flux to mean orbital energy loss less one, published → new, in
+units of $10^{-4}$. The flux interval is the emission period shifted
+by $R$. The fifth emission period ends at $95.904$ in the new runs,
+so even the smallest extraction sphere would require data past
+$99.9$. No fifth-period flux is inferred.
+
+| Mesh | Period | $R=4$ | $R=6$ | $R=8$ | $R=12$ |
+|---|---:|---:|---:|---:|---:|
+| $d/4$ | 1 | 0.619 → 0.920 | 4.40 → 5.10 | 4.65 → 5.25 | 18.3 → 19.2 |
+| | 2 | 1.83 → 1.12 | 5.58 → 5.33 | 5.65 → 5.41 | 19.5 → 19.3 |
+| | 3 | 1.35 → 1.06 | 5.19 → 5.32 | 5.23 → 5.36 | 19.2 → 19.3 |
+| | 4 | 1.75 → 1.23 | 5.54 → 5.52 | 5.52 → 5.52 | 19.5 → 19.5 |
+| $d/6$ | 1 | 1.20 → 0.238 | 2.70 → 2.35 | 3.28 → 2.93 | 8.95 → 8.62 |
+| | 2 | 2.17 → 0.669 | 3.69 → 2.81 | 4.27 → 3.38 | 9.93 → 9.04 |
+| | 3 | 2.45 → 0.552 | 3.98 → 2.71 | 4.52 → 3.25 | 10.2 → 8.94 |
+| | 4 | 1.63 → 0.307 | 3.18 → 2.48 | 3.73 → 3.04 | 9.37 → 8.66 |
+| $d/8$ | 1 | 1.32 → 0.372 | 2.46 → 1.65 | 2.18 → 1.37 | 5.91 → 5.09 |
+| | 2 | 1.72 → 1.00 | 2.90 → 2.31 | 2.60 → 2.01 | 6.34 → 5.75 |
+| | 3 | 1.58 → 0.847 | 2.76 → 2.16 | 2.44 → 1.83 | 6.20 → 5.60 |
+| | 4 | 1.30 → 0.541 | 2.48 → 1.86 | 2.16 → 1.54 | 5.81 → 5.19 |
+
+At $d/8$ the mean orbital loss grows from $3.29879\times10^{-6}$ to
+$3.36834\times10^{-6}$ over the five periods. All 16 available
+fine-mesh balance residuals are smaller than in published M7.
+The largest is $5.75\times10^{-4}$ at $R=12$. The innermost balance
+is better at $d/6$ than at $d/8$ in all four periods. The outermost
+balance improves with resolution but remains the largest residual,
+as in the original runs.
 
 ## What carried over from TreeWave, and what did not
 

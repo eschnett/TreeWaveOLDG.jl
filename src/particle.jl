@@ -430,7 +430,7 @@ end
 # `by`, `cy`), `|α′|²` for the near field, and the lab slice's
 # coefficients, which hold the other invariants, lifted with the
 # directions `d`.
-@inline function invariant_field(p::ParticleJets, order, q, lin, aa, d)
+@inline function invariant_field(p, order, q, lin, aa, d)
     vy, ay, by, cy = lin
     C = p.Ct
     Ψ = p.Q * _phi0(q, p.ℓ)
@@ -445,7 +445,7 @@ end
 
 # ∇²_y of the near-field terms and the lab slice, as a function of the
 # invariants.
-@inline function invariant_laplacian(p::ParticleJets, order, q, lin, aa)
+@inline function invariant_laplacian(p, order, q, lin, aa)
     vy, ay, by, cy = lin
     C = p.Cl
     L = zero(q)

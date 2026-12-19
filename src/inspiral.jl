@@ -108,6 +108,9 @@ function InspiralProblem(wave::WaveProblem{T,3}, models::Tuple, window::Window,
                          motion; order::Int=3, tables=nothing,
                          rnear::Real=1, continuous::Bool=true) where {T}
     check_order(order)
+    if motion isa Instantaneous
+        order == 3 || throw(ArgumentError("Instantaneous uses order three"))
+    end
     frame = ParticleFrame(wave)
     tables === nothing && (tables = TransferTables(T, TreeWaveOLDG.order(wave.element)))
     check_tables(wave, tables)
@@ -120,7 +123,8 @@ function InspiralProblem(wave::WaveProblem{T,3}, models::Tuple, window::Window,
     sourceball = SourceBall(wave, (window.centre, window.R₂); what="InspiralProblem")
     foreach((m, tr) -> check_finest(wave.fs, ParticleSupport(m, tr), "InspiralProblem",
                                     frame), models, trajs)
-    scratch = projection_scratch(wave, tables)
+    scratch = motion isa Instantaneous ? instant_scratch(wave, tables, motion) :
+              projection_scratch(wave, tables)
     shared = SharedNodes(wave.fs, (window.centre, window.R₂), frame)
     return InspiralProblem{T,K,typeof(wave),typeof(tables),typeof(motion),typeof(scratch),
                            typeof(shared),typeof(sourceball)}(wave, frame, models, window,
@@ -277,6 +281,8 @@ end
 # `f(x, var)` of a physical position as `fill_at_nodes!` takes it: `f`
 # itself on a brick, whose coordinates are physical, and on a geometry
 # through `WithPatch` at `physical_coordinates` of each node's patch.
+split_initial_data(motion, p, trajs, t; kwargs...) = RemainderData(p, trajs, t; kwargs...)
+
 struct AtPhysical{G,F}
     geometry::G
     f::F
@@ -337,7 +343,7 @@ function inspiral_initial_state(p::InspiralProblem{T,K}; t::Real=0,
     fs = p.wave.fs
     retarded === nothing || (retarded = Window{T}(retarded.centre, retarded.R₁,
                                                   retarded.R₂, retarded.m))
-    data = at_physical(p.wave, RemainderData(p, trajs, t; retarded, far))
+    data = at_physical(p.wave, split_initial_data(p.motion, p, trajs, t; retarded, far))
     L = fieldlength(p)
     backend = get_backend(fs.work)
     # Filled where the state lives, on a device too, in the problem's own
@@ -377,6 +383,7 @@ truncate: [`inspiral_stage!`](@ref) does, as the integrator's limiter.
 `u` is never written, and nothing is carried between calls.
 """
 function inspiral_rhs!(du, u, p::InspiralProblem{T,K}, t) where {T,K}
+    p.motion isa Instantaneous && return instant_rhs!(du,u,p,t)
     fu, fdu = field_state(u, p), field_state(du, p)
     wave_rhs!(fdu, fu, p.wave, t)
     trajs = rhs_trajectories(p.motion, p, u, fdu, T(t))
