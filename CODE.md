@@ -9490,6 +9490,14 @@ limiters is the stage arithmetic. `assembly_seconds` is the part of
 a synchronized launch or host code: a CPU launch is synchronous under
 PoCL.
 
+At `d/4` near `t = 93` on one Fir node (job 11866617, medians over 63
+steps) a step takes 2.92 s: the solve 2.51, of which the projection
+2.26 (the full assemblies 0.66, the planning and about four local trials
+a stage the rest); both grids' wave passes and exchanges about 0.17,
+the exterior rate's truncation 0.11, the stage limiters 0.11, the copies
+0.03 and the stage arithmetic about 0.02. The trials dominate
+([the run history](HISTORY.md#the-five-period-m7-runs-and-reduction)).
+
 `--cfl` sets the outer step. With equal element widths, the quintic
 CFL is $(6/4)^2$ times the cubic value. The driver checks both actual
 spacings and rejects inner CFL values above 2.25. This leaves margin

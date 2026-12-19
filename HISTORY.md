@@ -4046,8 +4046,23 @@ and broadcasts, as `instant_rhs!` copied them back. The arrays are now
 placed by block owner, the packed state and the integrator's partition
 follow the threads that use them, and those passes are kernels by owner,
 with the same arithmetic. The log gained the stage's phases and the
-assemblies' share of the projection, so that the next run shows where
-the time goes after the trial assemblies became local.
+assemblies' share of the projection.
+
+Fir job 11866617 ran current `main` (5293feb) and the change side by side
+from the `d/4` checkpoint at step 11944 to 12008, a node each: the final
+states agree in every bit, and every row and flux sample is the same.
+The median step went from 3.00 s to 2.92 s, 2.5 %: the placement was
+not what cost the time. The new rows say what does. Of the 2.92 s the
+solve takes 2.51, the projection 2.26 of it: 0.66 the full assemblies
+and about 1.6 the planning and the local trials, about 0.1 s a trial at
+four trials a stage; the pairings, moments and differentiated force
+take about 0.24. The wave passes and exchanges of both grids take about
+0.17 s, the exterior rate's truncation 0.11 and the stage limiters 0.11,
+the copies 0.03 and the stage arithmetic about 0.02. In the same job's
+`bin/check_enriched_ball.jl 4 --timing` (11866619) a closure solve took
+0.73–0.92 s against 1.04–1.22 s with full trials. So a local trial
+still costs about a fifth of a full assembly, and the trials, not the
+field, are what a faster M7 step has to cut.
 
 ### What the plan said of its finished milestones
 
