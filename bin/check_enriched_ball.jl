@@ -132,6 +132,17 @@ function check_force(s)
     println("force check\t",s.width,"\t",last.residual,"\t",last.jerk_residual,"\t",errors)
     @test maximum((last.residual,last.jerk_residual)) < 3e-10
     @test errors[end]<1e-8
+    # Placing the state by owner, and a step with the owner partition
+    # rather than an even one, change no bit.
+    @test Base.invokelatest(placed_state, s, u) == u
+    dt = Base.invokelatest(enriched_timestep, s, .5)
+    owned = Base.invokelatest(enriched_integrator, s, copy(u), dt, dt)
+    even = EB.init(EB.IMEXProblem(enriched_rhs!, nothing, copy(u), (0., dt), s), EB.RK4();
+                   dt, stage_limiter=enriched_limit!, step_limiter=enriched_limit!,
+                   alias_u0=true, partition=:even)
+    Base.invokelatest(EB.step!, owned)
+    Base.invokelatest(EB.step!, even)
+    @test owned.u == even.u
 end
 
 function check_enrichment(h)

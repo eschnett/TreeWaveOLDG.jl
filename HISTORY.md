@@ -4035,6 +4035,20 @@ step and added a check on the quintic CFL. We also kept the stage
 limiter and the matched stage acceleration and jerk in the energy
 diagnostic to preserve the conventions of the archived series.
 
+On December 19 a reading of the merged code against the Fir timings
+found the step's part besides the projection, about 3.4 s on `d/8`'s
+195M nodes, 17 ns per node and step, about what 64 Zen 2 cores take for
+the bare benchmark ball. Two causes were visible in the code: the
+enriched ball's exterior workspaces and the interior's wave rate were
+`zeros`, a serial fill that placed all their pages on one NUMA domain,
+and the full assembly zeroed and added its rates with serial `fill!`
+and broadcasts, as `instant_rhs!` copied them back. The arrays are now
+placed by block owner, the packed state and the integrator's partition
+follow the threads that use them, and those passes are kernels by owner,
+with the same arithmetic. The log gained the stage's phases and the
+assemblies' share of the projection, so that the next run shows where
+the time goes after the trial assemblies became local.
+
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its

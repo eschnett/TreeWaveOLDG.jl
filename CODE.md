@@ -9399,6 +9399,11 @@ each direction. The element projector mixes its nodes, so averaging
 the source requires a second layer, including edges and corners.
 The full assembly at convergence supplies the integrator. Distributed
 and curved grids and custom assemblers retain full trial assemblies.
+Its passes over the whole field, zeroing, adding the wave rate, and in
+`instant_rhs!` copying the solved rates back, are kernels by block
+owner (`owner_pass!`), each entry the broadcast's own arithmetic: as
+serial `fill!` and broadcasts they ran on one thread, and the first write
+of a fresh rate array put all its pages on one NUMA domain.
 
 `test/instantaneous_tests.jl` compares the two projected rates with
 independent scalar projections and checks the differentiated residual
@@ -9457,6 +9462,33 @@ both remainder changes before limiting. The source window remains
 $C^4$. The extraction uses the original quadrature on every sphere
 and reads each point from its active element. Even the sphere at 4
 has points inside the width-3 cube.
+
+**Placement.** The pages of every array a pass reads lie on the NUMA
+domain of the thread that runs the pass ([Threads and
+devices](#threads-and-devices)). The two exterior workspaces and the
+interior's wave rate are TreeAMR's `statevector`s, zeroed by block
+owner. The packed state's partition (`enriched_partition`) gives thread
+`c` the interior blocks of its chunk and the packed exterior blocks of
+chunk `c` of `threadchunks(length(blocks))`, which the packed limiter's
+launch runs on thread `c`; the unpacking and packing copies run there
+too (`transfer_outer!`), and the integrator's stage arithmetic and the
+first touch of its arrays follow the partition. The initial data and a
+state read from a checkpoint are copied into a state written first by
+that partition (`placed_state`). An exterior block's packed owner can
+differ from its owner in the full layout by the few chunks that the
+covered blocks shift. Before this the three workspaces were `zeros`, a
+serial fill on the main thread's domain, and the partition was even.
+None of it changes the arithmetic.
+
+**Timing.** The binary's log splits a stage's cost by phase
+(`ENRICHED_PARTS`; the rows in `bin/binary.jl`'s header): the unpacking,
+each wave's exchange, gradient and Laplacian passes, the degree
+exchanges, the exterior rate's truncation, the packing, the solve, and
+the stage limiter; `step_seconds` less the right-hand sides and the
+limiters is the stage arithmetic. `assembly_seconds` is the part of
+`projection_seconds` that the full assemblies took. Every phase ends in
+a synchronized launch or host code: a CPU launch is synchronous under
+PoCL.
 
 `--cfl` sets the outer step. With equal element widths, the quintic
 CFL is $(6/4)^2$ times the cubic value. The driver checks both actual
