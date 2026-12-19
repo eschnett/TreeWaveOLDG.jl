@@ -119,6 +119,7 @@ outgoing pulse ([The seven-patch ball](#the-seven-patch-ball)).
 - [Precision](#precision)
 - [Threads and devices](#threads-and-devices)
   - [On a device](#on-a-device)
+  - [The CPU is a device too](#the-cpu-is-a-device-too)
   - [The integrator](#the-integrator)
   - [Running distributed](#running-distributed)
 - [Particles](#particles)
@@ -360,7 +361,11 @@ at its order:
 
 - `node_coordinates(fs, el, b, I)`: TreeAMR's `coordinates` at owned
   point `I` (over `1:N`, not a stored index).
-- `fill_at_nodes!(f, fs, el)`: TreeAMR's `fill_by_coordinates!`.
+- `fill_at_nodes!(f, fs, el)`: TreeAMR's `fill_by_coordinates!`, or
+  for a callback that `host_only` marks, `fill_on_host!`: the same own
+  points at TreeAMR's `coordinates`, bit for bit the kernel's positions,
+  in a host loop by block owner ([The CPU is a device
+  too](#the-cpu-is-a-device-too)).
 - `quadrature_norm(fs, el, u; p, vars)`: the `p`-norm under the
   tensor-product quadrature, each block's weights scaled by its own
   spacing, normalized by the volume. Over all variables it is
@@ -1667,10 +1672,11 @@ no partition).
   `FactoredTruncation`) are built in `BigFloat` or `Float64x2` as before
   and copied with `to_backend`; they are arrays inside structs that a
   kernel takes whole, so each has an `Adapt` rule. The coefficient set
-  is filled on a host set and copied (`coefficient_set`): the step's
-  speeds and the flat blocks are read from it node by node, and the
-  geometry's frame, ForwardDiff's Jacobian of the map, is never compiled
-  for a device.
+  is filled on a host set, in a host loop (`fill_on_host!`), and copied
+  (`coefficient_set`): the step's speeds and the flat blocks are read
+  from it node by node, and the geometry's frame, ForwardDiff's Jacobian
+  of the map, is never compiled as device code, which on PoCL it would
+  not be ([The CPU is a device too](#the-cpu-is-a-device-too)).
 - **A full geometry's folds read `√g` from the coefficient set**
   (`CoefFold`), where they evaluated the frame at each fold point; on
   Metal that fold crashed the compiler. The value is the one the
@@ -1683,8 +1689,9 @@ no partition).
   through `BigFloat`** (`rounded`), since `Float64x2` converts to
   `Float64` only.
 - **Host-only:** the blast wave's exact solution (host tables) and the
-  annulus's (Bessel functions), whose drivers keep the CPU. The
-  particles' pairing runs on the host too: from a device it reads copies
+  annulus's (Bessel functions), which `fill_at_nodes!` evaluates in a
+  host loop on any backend (`host_only`, `fill_on_host!`), and whose
+  drivers keep the CPU. The particles' pairing runs on the host too: from a device it reads copies
   of variable `var` of the blocks that hold the support's elements and
   their neighbours (`BlockCopies`), a few tens of kilobytes each, so
   `particle_forces` takes a state on the device.
@@ -1717,7 +1724,10 @@ no partition).
   Gauss point of a far element. The CPU's launch over the ball's blocks
   gave a work item to every point of them, a fifth idle, each
   classifying its element again; the list saves 46 of the far rule's
-  168 ms on an H200. On the CPU the two give the same `du` bit for bit (a test).
+  168 ms on an H200. On the CPU the two gave the same `du` bit for bit
+  until both became PoCL kernels (TreeAMR 0.4), which fuse multiply-adds
+  each as it compiles them; they now agree to `3·10⁻¹²` in the norm, and
+  the test holds them to a device's `sqrt(eps)`.
 - **What the projection reads of the forest is built once** (`SourceBall`,
   which `InspiralProblem` keeps for its window's ball): the frame's block
   origins and spacings, which blocks the ball reaches, and their copies
@@ -1733,8 +1743,10 @@ no partition).
   source at every point into a scratch array of its own, then the
   contraction one dimension at a time. The host visits the same points
   recursively (`tensor_rule`) and takes the same products in the same
-  order, so the kernels on the CPU give its result to the bit (a test);
-  a device fuses some multiply-adds.
+  order, so the kernels on the CPU gave its result to the bit; a device
+  fuses some multiply-adds and has its own math library, and from TreeAMR
+  0.4 the CPU's kernels are PoCL's, which do both: they give the host's
+  to `4·10⁻¹²` in the norm, and the test holds them to `sqrt(eps)`.
 - **The passes that evaluate the source launch over one linear index**
   (`launch_points!`, `points_kernel!`), each work item recovering its
   point from it, `far_point!`, `graded_point!` and `near_point!`: the
@@ -1778,6 +1790,49 @@ Symmetry](#threads-on-symmetry)). Not done: flat launches and the other device l
 "The copy kernels on a device"; the truncation kernels still read their
 element through run-time tuple indices, and the per-element Cholesky
 solves go through a scratch array in global memory.
+
+### The CPU is a device too
+
+From TreeAMR 0.4 (KernelAbstractions 0.10) the CPU backend is PoCL: a
+kernel on the CPU is compiled as device code, as on a GPU, where 0.9 ran
+it as plain Julia (TreeAMR's `docs/src/migration04.md`). Every function
+the package hands TreeAMR to call inside a kernel, the fill callbacks of
+`fill_at_nodes!` and `initial_state`, the boundary hooks, the folds and
+`map_blocks!`'s kernels, is device code on every backend now. What had
+run on Metal and CUDA already needed nothing; what had only ever run on
+the CPU did:
+
+- **The coefficient set and the two exact solutions that cannot be
+  device code are filled in a host loop** (`fill_on_host!`): the
+  geometry's frame (ForwardDiff's Jacobian, whose error paths print
+  types, which PoCL refuses: "uses a boxed constant"), the annulus's
+  Bessel mode (libm's `jn` and `yn`, a C call), and the blast wave's
+  exact solution (it reads its radial table from host arrays).
+  `fill_at_nodes!` takes the loop for a callback that `host_only` marks:
+  `AnnulusMode`, and `HostCallback`, which `blast_exact` returns. The
+  positions are TreeAMR's `coordinates`, which form the kernel's bit for
+  bit, each block on its owner thread, and on a device the working array
+  comes down once and goes back up. What the loop fills is what the
+  CPU's kernel filled under TreeAMR 0.3, to the bit.
+- **No callback reduces over a range.** `sum(f, 1:D)` reduces pairwise,
+  by recursion, which PoCL refuses ("Recursion detected", in
+  `mapreduce_impl`); the test callbacks and `bin/nested_waves.jl`'s pulse
+  reduce over `ntuple(f, Val(length(x)))` instead, the same left fold,
+  so the same numbers.
+- **No callback captures what is not bits**: `bin/projection.jl`'s fold
+  captures the element, not the problem, and `bin/sphere_waves.jl`'s
+  ball norms are `ball_norm`'s, which reads `√g` from the coefficient
+  set, instead of a fold that evaluated the frame at each node.
+
+A kernel on the CPU takes `sin` and `exp` from PoCL's math library and
+fuses multiply-adds, so it agrees with the same arithmetic on the host
+to rounding, not to the bit. Two device tests held a CPU kernel to the
+bit, the far rule's list against its launch over the blocks and the
+graded rule's kernels against the host's tensor rule; they now differ by
+`3·10⁻¹²` and `4·10⁻¹²` in the norm (`10⁻¹⁰` of the largest value at
+the worst node, where the source's terms cancel), and the tests hold
+them to a device's `Float64` bound, `sqrt(eps)` in the norm. Every other
+assertion is as it was.
 
 ### The integrator
 
@@ -1963,7 +2018,13 @@ binary takes about two minutes on the laptop, nearly all compilation;
 with the binary it took 12 minutes alone on a Symmetry AMD node at four
 threads (job 607833), most of it three ranks compiling the solve on
 nested dual numbers, and more than half an hour on GitHub's macOS
-runner, which killed it at its deadline ("Tests").
+runner, which killed it at its deadline ("Tests"). Each case is called
+through `invokelatest`, and the ball's setup with it, so that a mode
+compiles only the cases it runs: called directly, the first pass
+compiled every case of every mode, and under KernelAbstractions 0.10
+the quick mode's first pass took 506 s in one process on the laptop,
+99.7 % of it compilation, against 29 s so ([The CPU is a device
+too](#the-cpu-is-a-device-too)).
 
 **What is a rank's and what is the mesh's.** Over a distributed forest
 every block index, `nblocks(fs)`, `block_origins`, the state vector and
@@ -4268,18 +4329,21 @@ step is the field's right-hand side and the source.
   specs, and `simwatch.sh`, which they share, kept for those whose spec
   has not yet given their numbers on the cluster; each goes when it has.
 
-`Project.toml` requires TreeAMR 0.3.3 (for the element centering, for
-the forests of patches of its M17, which the annulus runs on, for
-locating a point in a patch, which the particles in the ball need, for
-its M22's positions, formed by `nodeposition` from the patch's low
-corner and the block's integer corner, and for `isunified`, which
-`unified_tests.jl` asserts) and
-Julia 1.13, as TreeWave does, and IMEXRungeKutta 1.4 (for `reuse`),
+`Project.toml` requires TreeAMR 0.4 and KernelAbstractions 0.10, whose
+CPU backend is PoCL ([The CPU is a device too](#the-cpu-is-a-device-too)),
+and CUDA 6.5.1 or later for the extension, the first on KernelAbstractions
+0.10. TreeAMR 0.4 kept 0.3.3's API, which the package needs for the
+element centering, for the forests of patches of its M17, which the
+annulus runs on, for locating a point in a patch, which the particles in
+the ball need, for its M22's positions, formed by `nodeposition` from the
+patch's low corner and the block's integer corner, and for `isunified`,
+which `unified_tests.jl` asserts. It needs Julia 1.13, as TreeWave does,
+and IMEXRungeKutta 1.4 (for `reuse`),
 which is not registered and comes from its repository through
 `[sources]`, as in TreeHydro; `test/Project.toml` names it the same way,
 and the package itself by path, so that a test file runs on its own in
 `test/`'s environment. TreeAMR comes from the General registry; the
-tests need 0.3.4, the first release that ships the shared test code
+tests take the shared test code that every release ships
 (`test/shared/TreeTests.jl`). The particle needs
 ForwardDiff 1 (time and space derivatives by dual numbers), StaticArrays
 1.9 (`isbits` 3-vectors) and LinearAlgebra. `.github/workflows/CI.yml`
@@ -4298,6 +4362,11 @@ with a different one, so a cache hit could still mean rebuilding
 everything. Julia does not refuse a cached file built for a different
 target as long as the CPU can run it, which is why the target is in the
 key. Each job prints its runner's CPU before the cache step.
+Every job also restores PoCL's kernel cache (`~/.cache/pocl`), keyed by
+job, cell and OS, and saves it after the tests even when they fail, as
+TreeAMR's do: PoCL compiles each CPU kernel on first use and keys it by
+the kernel's hash, so the newest earlier cache serves every kernel a
+commit did not change, where a fresh runner would compile them all.
 
 ## Tests
 
@@ -4406,18 +4475,21 @@ which took the workload past half an hour on GitHub's macOS runner.
   `dynamic_tests.jl` 14m56, `mpi_tests.jl` with the binary 8m37,
   `inspiral_tests.jl` 8m13 and `prescribed_tests.jl` 8m01; the old suite
   at four threads 28m11, 10588 passed.
-- **The local run** (`Pkg.test()` on three cores, the laptop loaded 10–14
-  by other work): 4m35, the runner's total 264 s, three groups of 196, 210
-  and 212 s and then the MPI process's 48 s. The Metal half,
-  `device_tests.jl` in `Float32` on three threads, 1m50.
-- **The gate**, on a Fir node (EPYC 9655, 192 cores, the three runs
-  side by side, each process one file; job 9038718) and one Symmetry H200
-  (job 629403), on the working tree of this change: bounds-checked at one
-  thread 523 s, four threads 291 s, the MPI comparison 176 s (its
-  workload 157 s at three ranks), the device tests on CUDA 360 s in
-  `Float64` and 182 s in `Float32`. The slowest file sets each run's
-  time: `prescribed_tests.jl` at one thread (515 s), `particle_tests.jl`
-  at four (283 s).
+- **The local run** (`Pkg.test()` on three cores, the laptop loaded by
+  other work), on TreeAMR 0.4: three groups of 218, 232 and 242 s and
+  then the MPI process, 31 s alone once the workload compiles only its
+  cases ([Running distributed](#running-distributed)). The Metal half,
+  `device_tests.jl` in `Float32` on three threads, 2m09; the CPU standing
+  in for the device, 73 of 73 in 2m23.
+- **The gate**, on TreeAMR 0.4, on a Nibi node (192 cores, the three runs
+  side by side, each process one file; job 30520984), since PoCL runs on
+  no Trillium compute node, and one Symmetry H200 (job 640827): bounds-
+  checked at one thread 650 s, four threads 530 s, the MPI comparison
+  285 s (its workload 280 s at three ranks), the device tests on CUDA
+  422 s in `Float64` and 237 s in `Float32`. The slowest file sets each
+  run's time: `inspiral_tests.jl` at one thread (642 s), over the ten
+  minutes' budget, and `particle_tests.jl` at four (522 s). On TreeAMR
+  0.3 on a Fir node the three took 523, 291 and 176 s (`HISTORY.md`).
 - **The full tier** on a Fir node, the three runs of `jobs/full.toml`
   side by side (job 9041644): bounds-checked at one thread 988 s, set by
   `dynamic_tests.jl` (983 s), four threads 491 s, and the MPI comparison

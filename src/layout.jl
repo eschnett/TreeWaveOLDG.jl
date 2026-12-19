@@ -85,12 +85,98 @@ field set that is element-centered at `el`'s order. Ghosts are left for
 the exchange.
 
 `f` is a kernel argument, so it must be `isbits` and capture no `Type`;
-see "Callbacks on a device" in TreeAMR's `fill_by_coordinates!`.
+see "Callbacks on a device" in TreeAMR's `fill_by_coordinates!`. A
+callback that cannot be device code, which [`host_only`](@ref) says, is
+evaluated on the host instead ([`fill_on_host!`](@ref)).
 """
 function fill_at_nodes!(f, fs::FieldSet{T,D}, el::Element{T}) where {T,D}
     check_layout(fs.forest, el)
     check_element_set(fs, el)
+    host_only(f) && return fill_on_host!(f, fs)
     return fill_by_coordinates!(f, fs)
+end
+
+"""
+    host_only(f) -> Bool
+
+Whether the fill callback `f` cannot be device code, so that
+[`fill_at_nodes!`](@ref) evaluates it on the host rather than in
+TreeAMR's kernel: `false` unless a method says otherwise. From TreeAMR
+0.4 the CPU runs a kernel as device code too (KernelAbstractions 0.10,
+PoCL), so this holds on every backend. [`annulus_exact`](@ref)'s Bessel
+functions call libm, and [`blast_exact`](@ref) reads its radial table
+from arrays; see "What stays on the host" in `CODE.md`.
+"""
+host_only(f) = false
+host_only(w::WithPatch) = host_only(w.f)
+host_only(w::AllVariables) = host_only(w.f)
+
+"""
+    HostCallback(f)
+
+`f`, marked as a callback that [`fill_at_nodes!`](@ref) evaluates on the
+host ([`host_only`](@ref)); calling it calls `f`.
+"""
+struct HostCallback{F}
+    f::F
+end
+
+(h::HostCallback)(args...) = h.f(args...)
+host_only(::HostCallback) = true
+
+"""
+    fill_on_host!(f, fs)
+
+TreeAMR's `fill_by_coordinates!` for a callback that cannot be device
+code: every own point of every block from `f(x, v)`, `WithPatch(f)` with
+`f(x, p, v)`, `AllVariables(f)` with `f(x) -> vals` or
+`WithPatch(AllVariables(f))` with `f(x, p) -> vals`, evaluated in a host
+loop, each block on its owner thread, rather than in a kernel. The
+positions are TreeAMR's `coordinates`, which it forms as its kernel does,
+bit for bit. The ghosts are left as they were. On a device the working
+array comes down once, is filled, and goes back up.
+"""
+function fill_on_host!(f, fs::FieldSet{T,D}) where {T,D}
+    work = get_backend(fs.work) isa CPU ? fs.work : Array(fs.work)
+    own = CartesianIndices(TreeAMR.ownextents(fs))
+    TreeAMR.owner_foreach(nblocks(fs)) do _, blocks
+        for b in blocks
+            p = host_patch(f, fs, b)
+            for I in own
+                i = Tuple(I) .+ fs.G
+                host_point!(work, f, coordinates(fs, b, i), p, i, b, fs.nvars)
+            end
+        end
+        return nothing
+    end
+    work === fs.work || copyto!(fs.work, work)
+    return fs
+end
+
+host_patch(f, fs, b) = nothing
+host_patch(::WithPatch, fs, b) = Int(patch(fs.forest, blockkey(fs, b)))
+
+function host_point!(work, f, x, p, i, b, nv)
+    for v in 1:nv
+        @inbounds work[i..., v, b] = f(x, v)
+    end
+end
+function host_point!(work, w::WithPatch, x, p, i, b, nv)
+    for v in 1:nv
+        @inbounds work[i..., v, b] = w.f(x, p, v)
+    end
+end
+function host_point!(work, w::AllVariables, x, p, i, b, nv)
+    vals = w.f(x)
+    for v in 1:nv
+        @inbounds work[i..., v, b] = vals[v]
+    end
+end
+function host_point!(work, w::WithPatch{<:AllVariables}, x, p, i, b, nv)
+    vals = w.f.f(x, p)
+    for v in 1:nv
+        @inbounds work[i..., v, b] = vals[v]
+    end
 end
 
 # The quadrature weight of owned point `I` in a block of spacing `h`: the

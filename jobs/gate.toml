@@ -5,8 +5,8 @@
 # commit status `gate`; by hand:
 #
 #     simlaunch snapshot . --study <study> --rev <commit>
-#     simlaunch prepare <study> --site trillium --spec jobs/gate.toml
-#     simlaunch submit <study> jobs/gate.toml --site trillium
+#     simlaunch prepare <study> --site nibi --spec jobs/gate.toml
+#     simlaunch submit <study> jobs/gate.toml --site nibi
 #
 # The budget is ten minutes of run time; the job asks for twenty, since a
 # short job is backfilled sooner. The node's cores are shared out through

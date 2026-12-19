@@ -54,7 +54,8 @@ using StaticArrays: SMatrix, SVector, push, setindex
 export Element, gll_nodes_weights
 
 # Layout and quadrature
-export node_coordinates, fill_at_nodes!, quadrature_norm
+export node_coordinates, fill_at_nodes!, fill_on_host!, host_only, HostCallback,
+       quadrature_norm
 
 # Evolution system
 export WaveProblem, wave_rhs!, truncate_state!, truncate_stage!, initial_state,

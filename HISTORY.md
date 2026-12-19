@@ -24,6 +24,7 @@ patches.
 - [The blast wave and the viewer](#the-blast-wave-and-the-viewer)
 - [Threads and the integrator](#threads-and-the-integrator)
 - [Particles](#particles)
+  - [Separating damping and inertia in a finite-particle test](#separating-damping-and-inertia-in-a-finite-particle-test)
   - [What the plan said of its finished milestones](#what-the-plan-said-of-its-finished-milestones)
 - [Tests](#tests)
 - [Dependencies](#dependencies)
@@ -2328,6 +2329,77 @@ patches.
   on the branch; their snapshots hold the sources. M7's new testsets take
   a few seconds and stay in the quick tier.
 
+### Separating damping and inertia in a finite-particle test
+
+In December 2026 we tested how well a grid recovers the self-force of
+a translating sphere. The main lesson for [the instantaneous M7
+study](https://github.com/eschnett/TreeWaveOLDG.jl/pull/34) was to
+measure damping directly, even when trajectories agree under
+refinement. These results concern earlier subtraction schemes. They
+give no error bound for the instantaneous split.
+
+**The acceleration amplitude hid a damping error.** A sphere of unit mass,
+$q^2=0.005$ and radius $0.01$ started from rest. Its prescribed
+displacement was a sinusoid of amplitude $0.001$ and angular frequency
+8, turned on over half a period. On cubic elements of width $1/4$
+with third-order subtraction, the driven acceleration amplitude
+differed from the linear retarded response by only −0.00254%, yet
+damping was 76.69% too weak. Prescribing the motion and all its
+derivatives still left damping 77.15% too weak. A separate test found
+a mismatch between the old analytic field's time history and the
+derivatives in its source. Correcting those derivatives alone would leave the
+prescribed-motion error.
+
+**Two signed errors can cancel.** On one prescribed trajectory, keep
+the physical initial fields, past and observation times fixed.
+Compare three force histories, counting the analytic own force once
+in each reconstruction.
+
+1. $C$ integrates the independent retarded field over the moving body.
+2. $G$ supplies the same solution to the grid and applies the solver's
+   projection, face treatment and force pairing. For an independent
+   field and momentum split the supplied remainders are
+   $\Phi_{\rm ret}-H$ and $\Pi_{\rm ret}-K$.
+3. $E$ uses the evolved remainders with the same force pairing.
+
+Then $G-C$ measures representation and readout, $E-G$ the additional
+effect of evolution, and $E-C$ their sum. Fit
+$\widehat F_x/\widehat a_x$ over a complete cycle. Normalize the
+in-phase and dissipative errors separately by the magnitude of each
+reference component. In cycle two on cubic elements of width $1/8$
+with first-order subtraction, the damping contributions against the
+linear reference were +1.29948 and −1.22782 percentage points.
+Their sum was only +0.07166%. Positive damping error means too little
+damping.
+
+**Where the quartic test stopped.** With matched third-order
+subtraction on quartic elements we integrated the higher-order near
+field's force analytically. At an element centre, with 512 steps per
+period, cycle two gave these signed errors against the direct
+finite-amplitude retarded force.
+
+| Element width | Inertia | Damping |
+|---|---:|---:|
+| $1/4$ | +0.03852% | +2.18268% |
+| $1/8$ | +0.00704% | −0.06929% |
+
+Both inertia results met the experiment's original linear-reference
+targets. Coarse damping missed its target. Readout contributed +0.04435
+percentage points and evolution +2.13833. The proposed four-cycle
+test was left open when the project adopted the instantaneous method.
+Those targets applied only to the old experiment.
+
+For stronger radiation, repeat the three force measurements on a
+common prescribed history. Check time-step refinement at coincident
+samples, the Fourier endpoint weights and the peak during turn-on.
+At face crossings vary the initial position within the element and
+compare signed work as well as peak force.
+
+The cubic histories were recorded in Trillium job 3091171.
+The quartic evolutions ran in Symmetry jobs 635449 and 635402 and
+Trillium job 3092018. Symmetry jobs 635460 and 635518 checked the
+controls and reductions.
+
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its
@@ -3964,3 +4036,54 @@ force's take-over, for M6b to take.
   the first run). `suite.sh`, `benchmark.sh`, `ball_benchmark.sh` and
   `gpu.sh` were then removed; the others stay until a run of their spec
   is due and gives their numbers.
+- 2026-12-16: TreeAMR 0.4 and KernelAbstractions 0.10 required (version
+  0.2.0), and CUDA 6.5.1 for the extension, the first CUDA on
+  KernelAbstractions 0.10. TreeAMR 0.4.0 (registered 2026-12-15) kept
+  0.3's API but runs its CPU kernels on PoCL, KernelAbstractions 0.10's
+  CPU backend, as device code (TreeAMR's `docs/src/migration04.md`), so
+  every callback TreeAMR calls in a kernel has to be device code on the
+  CPU too ("The CPU is a device too" in `CODE.md`). A first quick run
+  against it had 45 errors, from three causes. The coefficient set's
+  fill (`coefficient_set`), which had run TreeAMR's kernel on a host set
+  so that the geometry's ForwardDiff frame would never be compiled for a
+  device, now got compiled by PoCL, which refused the type printing on
+  its error paths ("uses a boxed constant"): every test on a full
+  geometry failed. The annulus's Bessel mode called libm's `jn` and
+  `yn`, which no kernel can. Three test callbacks reduced over a range
+  (`sum(f, 1:D)`, `prod(f, 1:D)`), which PoCL refuses as recursion. And,
+  found by reading rather than by a failure, `blast_exact` captured its
+  table's arrays. The fix is a host loop, `fill_on_host!`, by block
+  owner at TreeAMR's `coordinates`, which form the kernel's positions bit
+  for bit: `coefficient_set` calls it, and `fill_at_nodes!` takes it for
+  a callback `host_only` marks, the annulus's `AnnulusMode` and
+  `HostCallback`, which `blast_exact` now returns; so these fill what
+  TreeAMR 0.3's CPU kernel filled, to the bit, on any backend. The test
+  callbacks reduce over `ntuple(f, Val(length(x)))`, the same left fold.
+  In `bin/`, `projection.jl`'s fold captured the problem, `nested_waves.jl`'s
+  pulse reduced over a range, and `sphere_waves.jl`'s ball norms
+  evaluated the frame in a fold through `metric_factor`, which has no
+  method on a full geometry, so that driver had already been broken;
+  it now takes `ball_norm`'s. Two device tests held a CPU kernel to the
+  bit, the far rule's list against its launch over the blocks and the
+  graded rule's kernels against the host's tensor rule; PoCL fuses
+  multiply-adds and has its own math library, they now differ by
+  `2.8·10⁻¹²` and `3.9·10⁻¹²` in the norm, and the tests hold them to a
+  device's `Float64` bound, `sqrt(eps)` in the norm. No other assertion
+  changed. CI restores and saves PoCL's kernel cache (`~/.cache/pocl`),
+  as TreeAMR's does. The quick tier then passed, but its MPI test took
+  353 s where it had taken 47: `mpi_case` called each case's closure
+  directly, so the first pass of `mpi_cases` compiled every case of every
+  mode, the balls, the particles and the binary that the quick mode never
+  runs, and under KernelAbstractions 0.10 that took 506 s in one process,
+  99.7 % of it compilation. Each case, and the ball's setup, is now called
+  through `invokelatest`, and the first pass takes 29 s. The gate's CPU
+  half could not run on Trillium: there PoCL offers no CPU device on a
+  compute node, likely because `/home`, where it keeps `~/.cache/pocl`, is
+  read-only there (job 3138203, every kernel failing with "type Nothing
+  has no field `max_compute_units`"); it ran on Nibi instead. Measured:
+  the local quick tier's groups 218, 232 and 242 s and its MPI test 31 s,
+  the Metal half 2m09; the gate on a Nibi node (job 30520984, the second
+  commit) 650 s bounds-checked, 530 s on four threads and 285 s for the
+  MPI comparison, against Fir's 523, 291 and 176 s on TreeAMR 0.3 (above),
+  and on one Symmetry H200 (job 640827, the first commit; the device
+  tests are the same in both) 422 s in `Float64` and 237 s in `Float32`.

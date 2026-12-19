@@ -48,8 +48,8 @@
 # as the pulse leaves.
 
 using TreeWaveOLDG
-using TreeWaveOLDG: ForwardDiff, step!, statelength, TreeAMR, metric_factor, node_weight
-using TreeWaveOLDG.TreeAMR: mesh_fold, combine, Sum, Max, patch, nleaves, WithPatch
+using TreeWaveOLDG: ForwardDiff, step!, statelength, TreeAMR
+using TreeWaveOLDG.TreeAMR: patch, nleaves, WithPatch
 
 function option(name, default)
     for a in ARGS
@@ -105,43 +105,11 @@ function (p::Pulse)(ξ, patchid, var)
     return ForwardDiff.derivative(t -> pulse_u(p, x, t), p.t)
 end
 
-# The `√g`-weighted `p`-th power sum and volume, or the largest value, over
-# the nodes in the physical ball `|x| < r`. The patch reaches the fold as
-# each block's tag; `√g` is evaluated only inside the ball.
-struct PhysBall{EL,G}
-    el::EL
-    geometry::G
-    r::Float64
-    p::Int                              # 0: the largest value
-end
-
-function (b::PhysBall)(acc, q)
-    x = physical_coordinates(b.geometry, q.x, q.tag)
-    x[1]^2 + x[2]^2 + x[3]^2 < b.r^2 || return acc
-    if b.p == 0
-        return combine(acc, Max(maximum(abs, q.u)))
-    end
-    w = node_weight(q.I, q.h, b.el, Val(3)) * metric_factor(b.geometry, q.x, q.tag, 0)
-    s = zero(w)
-    for v in q.u
-        s += abs(v)^b.p
-    end
-    return combine(acc, (Sum(w * s), Sum(w * length(q.u))))
-end
-
-function phys_ball_norm(prob, geo, u, r; p=2)
-    fs = prob.fs
-    forest = fs.forest
-    tag = key -> Int(patch(forest, key))
-    if isinf(p)
-        b = PhysBall(prob.element, geo, Float64(r), 0)
-        return mesh_fold(b, combine, Max(0.0), fs, u; vars=1:2, tag=tag).value
-    end
-    b = PhysBall(prob.element, geo, Float64(r), Int(p))
-    total, volume = mesh_fold(b, combine, (Sum(0.0), Sum(0.0)), fs, u; vars=1:2, tag=tag)
-    volume.value == 0 && return 0.0
-    return (total.value / volume.value)^(1 / p)
-end
+# The `√g`-weighted `p`-norm, or the largest value, over the nodes in the
+# physical ball `|x| < r`: `ball_norm`, which reads `√g` from the problem's
+# coefficient set, so that no fold compiles the map's Jacobian as device
+# code (on the CPU too from TreeAMR 0.4).
+phys_ball_norm(prob, geo, u, r; p=2) = ball_norm(prob, u, (0.0, 0.0, 0.0), r; p=p)
 
 function observe(prob, geo, u, t, σ, λ, ell, radii, tag)
     ue = initial_state(prob, WithPatch(Pulse(geo, σ, λ, ell, t)))
