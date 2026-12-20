@@ -4064,6 +4064,34 @@ the copies 0.03 and the stage arithmetic about 0.02. In the same job's
 still costs about a fifth of a full assembly, and the trials, not the
 field, are what a faster M7 step has to cut.
 
+`bin/profile_trial.jl` then timed a trial's pieces at the same
+checkpoint (job 11876811): a closure solve took 684 ms, 231 of them
+in the garbage collector, and allocated 1.1 GiB; a trial took 98 ms,
+79 of them the near rule, which allocated 172 MiB, and the full
+assembly 165 ms, its graded rule 225 MiB. On a small brick every
+source allocated, the `ParticleSource` too. The cause was in the host
+rules: `project_near_host!` and `project_tensor!` formed `Val(D)` and
+`Val(D - 1)` inside their threaded loops' closures, which hold `D` as a
+number, so every call through them dispatched at run time and boxed
+its arguments and result: the integrand with the source's tables, tens
+of kilobytes, and the 216-node accumulator. Formed before the loop, the
+near rule allocates a twelfth as much there, with the same bits.
+Passing the source and tables by reference and the breaks in a static
+vector, tried as well, gained nothing beyond that and were dropped.
+
+The jerk solve also stopped spending a trial on its confirmation: when
+the last two corrections predict convergence, the next evaluation is the
+full assembly, which the force reads to the same bits. Fir job
+11890410 ran the two changes against the previous commit from step
+11944 to 12008: every bit of the state, every row and flux sample are
+the same, and the median step went from 2.92 s to 2.20 s, the closure
+solve from 684 ms to 378 with no garbage collection (11890411, which
+also passed the transfer, instantaneous, dynamic and inspiral tests,
+bounds-checked, and `bin/check_enriched_ball.jl 4`). The jerk's
+corrections there fell by about 140 per iteration, so the prediction
+replaced the fourth trial at all three stage times checked
+(job 11895373).
+
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its

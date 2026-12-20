@@ -489,14 +489,26 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
     trial = planned ? tally(() -> trial_plan(p, plan), dyn.scratch, :projection) : nothing
     counts = Int[]
     residuals = eltype(u)[]
+    # Whether `rates` hold the full assembly at `state`. Once the last two
+    # jerk corrections predict that the next residual converges, the trial
+    # is the full assembly instead: the force reads the same values from
+    # it, to the bit, and a converged state needs it anyway. A prediction
+    # that fails costs one full assembly beyond a trial, and nothing else.
+    assembled = false
     for jerk in (false,true)
         # Diagnostics on accepted states need only the algebraic solve.
         jerk && acceleration_only && return state
         geometric = jerk ? map(k -> differentiated_moments(p,fu,state,k),inds) : nothing
+        sizes = eltype(u)[]
         for iter in 1:24
             if jerk
+                assembled = trial !== nothing && length(sizes) >= 2 &&
+                            sizes[end]^2 <= dyn.tol*sizes[end-1]
                 tally(dyn.scratch, :projection) do
-                    if planned
+                    if assembled
+                        tally(() -> sourced_rates!(rates, base, p, state, plan),
+                              dyn.scratch, :assembly)
+                    elseif planned
                         sourced_rates!(rates, base, p, state, plan, trial)
                     else
                         assemble_rates!(rates, base, p, state)
@@ -523,10 +535,11 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
                 break
             end
             iter == 24 && error("instantaneous force solve failed at t=$t, jerk=$jerk, residual=$(maximum(abs,step))")
+            jerk && push!(sizes, maximum(abs,step))
             state = map(k -> corrected(state[k],SVector{3}(step[3k-2:3k]),jerk),inds)
         end
     end
-    if trial !== nothing
+    if trial !== nothing && !assembled
         tally(dyn.scratch, :projection) do
             tally(() -> sourced_rates!(rates, base, p, state, plan), dyn.scratch, :assembly)
         end

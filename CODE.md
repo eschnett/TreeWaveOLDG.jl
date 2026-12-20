@@ -9404,6 +9404,14 @@ Its passes over the whole field, zeroing, adding the wave rate, and in
 owner (`owner_pass!`), each entry the broadcast's own arithmetic: as
 serial `fill!` and broadcasts they ran on one thread, and the first write
 of a fresh rate array put all its pages on one NUMA domain.
+Once the last two jerk corrections predict that the next residual
+converges, `s₃²/s₂ ≤ tol`, that evaluation is the full assembly instead
+of a trial: the force reads the same values from it, so the solve takes
+the same course to the bit, and a converged state needs it anyway. At
+the `d/4` checkpoint at `t = 93.3` the corrections fall by about 140
+each, `1.3·10⁻⁴`, `9·10⁻⁷`, `7·10⁻⁹`, and the prediction, `5·10⁻¹¹`,
+replaces the fourth trial. A prediction that fails costs one full
+assembly beyond a trial.
 
 `test/instantaneous_tests.jl` compares the two projected rates with
 independent scalar projections and checks the differentiated residual
@@ -9490,12 +9498,17 @@ limiters is the stage arithmetic. `assembly_seconds` is the part of
 a synchronized launch or host code: a CPU launch is synchronous under
 PoCL.
 
-At `d/4` near `t = 93` on one Fir node (job 11866617, medians over 63
-steps) a step takes 2.92 s: the solve 2.51, of which the projection
-2.26 (the full assemblies 0.66, the planning and about four local trials
-a stage the rest); both grids' wave passes and exchanges about 0.17,
-the exterior rate's truncation 0.11, the stage limiters 0.11, the copies
-0.03 and the stage arithmetic about 0.02. The trials dominate
+At `d/4` near `t = 93` on one Fir node (job 11890410, medians over 63
+steps) a step takes 2.20 s: the solve 1.79, of which the projection
+1.55 (the full assemblies 0.48, the planning and three local trials a
+stage the rest); both grids' wave passes and exchanges about 0.17, the
+exterior rate's truncation 0.11, the stage limiters 0.12, the copies
+0.03 and the stage arithmetic about 0.02. A closure solve allocates
+69 MiB and collects no garbage; a trial takes 71 ms, 52 of them the
+near rule, which evaluates the nested-dual source at every point of the
+nested rule, and the full assembly 106 ms, the graded and near rules
+about 50 each. `bin/profile_trial.jl CHECKPOINT` times these pieces
+from a checkpoint of the baseline
 ([the run history](HISTORY.md#the-five-period-m7-runs-and-reduction)).
 
 `--cfl` sets the outer step. With equal element widths, the quintic

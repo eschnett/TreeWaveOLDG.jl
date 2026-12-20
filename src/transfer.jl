@@ -1117,11 +1117,15 @@ function project_tensor!(dua, plan, t::TransferTables{T,P1}, g::GaussRule, list,
                          var) where {T,P1}
     isempty(list) && return nothing    # and the loop is not compiled
     D = ndims(dua) - 2                 # from the type, so that `Val(D)` is static
+    # Formed here, where `D` is a constant. The loop's closure holds `D`
+    # as a number, and a `Val(D)` formed there dispatched at run time:
+    # every call boxed its source, kilobytes, and its result.
+    vD, vP1 = Val(D), Val(P1)
     values = Vector{SVector{P1^D,projection_type(S, T)}}(undef, length(list))
     Threads.@threads :dynamic for i in eachindex(list)
         b, e = list[i]
-        lo, hi = element_box(plan.origins[b], plan.spacings[b], e, Val(P1), Val(D))
-        values[i] = factor * tensor_rule(S, g, lo, hi, lo, Val(D))
+        lo, hi = element_box(plan.origins[b], plan.spacings[b], e, vP1, vD)
+        values[i] = factor * tensor_rule(S, g, lo, hi, lo, vD)
     end
     add_elements!(dua, plan.backend, list, values, var)
     return nothing
@@ -1197,10 +1201,14 @@ function project_near_host!(dua, plan, t::TransferTables{T,P1}, S, factor,
                             var) where {T,P1}
     near = plan.near
     D = ndims(dua) - 2                 # from the type, so that `Val(D)` is static
+    # Formed here, as in `project_tensor!`: inside the loop's closure they
+    # dispatched at run time, and every outer point boxed its integrand,
+    # tens of kilobytes with the source, and the rule's result.
+    vD, vD1, vP1 = Val(D), Val(D - 1), Val(P1)
     particles = plan.particles
-    box(i) = near_box(plan, i, Val(P1), Val(D))
-    segments, items = near_segments(plan, t, Val(D))
-    wₙ = element_weights(t, plan.hₑ, Val(D))
+    box(i) = near_box(plan, i, vP1, vD)
+    segments, items = near_segments(plan, t, vD)
+    wₙ = element_weights(t, plan.hₑ, vD)
     init = zero(SVector{P1^D,projection_type(S, T)})
     values = Vector{typeof(init)}(undef, length(items))
     Threads.@threads :greedy for n in eachindex(items)
@@ -1209,7 +1217,7 @@ function project_near_host!(dua, plan, t::TransferTables{T,P1}, S, factor,
         lo, hi = box(i)
         integrand(x) = weight_source(S(x), element_basis(t, lo, hi, x))
         values[n] = nested_rule(integrand, init, particles[near[i][3]], t, lo, hi,
-                                SVector{1,T}(segments[j][2][k]), Val(D - 1), false)
+                                SVector{1,T}(segments[j][2][k]), vD1, false)
     end
     sums = fill(init, length(near))
     n = 0
