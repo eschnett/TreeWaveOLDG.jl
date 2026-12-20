@@ -108,6 +108,19 @@
 #   (`solve_seconds`), split into `laplacian_seconds`, `projection_seconds`,
 #   `residual_seconds` and `jacobian_seconds` (the last a part of the
 #   residuals'); the rest is the field's right-hand side and the source.
+#   For the instantaneous split `assembly_seconds` is the part of
+#   `projection_seconds` that the full assemblies at convergence took,
+#   when the trials were local. With `--degree-width` the stages' phases
+#   (`ENRICHED_PARTS` in `bin/enriched_ball.jl`): `rhs_seconds`, the
+#   enriched right-hand sides in all, and of it `unpack_seconds`,
+#   `outer_exchange_seconds` and `inner_exchange_seconds` (u's),
+#   `degree_seconds` (both degree exchanges), `outer_gradient_seconds`
+#   and `inner_gradient_seconds` (with their exchanges),
+#   `outer_laplacian_seconds`, `inner_laplacian_seconds`,
+#   `outer_truncation_seconds` (the exterior rate's), `pack_seconds` and
+#   `solve_seconds`; then `limiter_seconds`, the stage limiters. What
+#   `step_seconds` has beyond `rhs_seconds` and `limiter_seconds` is the
+#   stage arithmetic.
 #   `report_seconds` is the last report's, these rows' own cost.
 #
 # At `t = 0` also `G`, `K`, the leading-order `ddot0` (`dipole_ddot`),
@@ -224,7 +237,9 @@ function binary_evolve(backend)
     retarded = Window(o, rx1, rx2; continuity=4)
     ck = checkpoint_options(comm)
     resumed = read_checkpoint(ck, p.wave.fs)
-    u0 = resumed !== nothing ? resumed.u :
+    # The enriched integrator takes `u0` as its state: a state read from a
+    # checkpoint is copied by owner first (`placed_state`).
+    u0 = resumed !== nothing ? (space===nothing ? resumed.u : placed_state(space,resumed.u)) :
          space!==nothing ? enriched_initial(space,retarded) :
          prescribed ? inspiral_initial_state(p; retarded) :
          dynamic_initial_state(p; retarded)
@@ -281,6 +296,8 @@ function binary_evolve(backend)
     nextfresh = Ref(resumed === nothing ? 0.0 : resumed.nextfresh)
     renewed = Ref(false)                # the step's Jacobian was found afresh
     spent = prescribed ? nothing : solve_seconds(motion)
+    assembled = Ref(prescribed ? 0.0 : motion.scratch.seconds[:assembly])
+    phases = space === nothing ? nothing : copy(space.seconds)
     step_seconds = Ref(0.0)
     report_seconds = Ref(0.0)
     function report(u, t)
@@ -390,6 +407,17 @@ function binary_evolve(backend)
                 emit(tag..., t, "$(k)_seconds", now[k] - spent[k])
             end
             spent = now
+        end
+        if instant && !prescribed
+            now = motion.scratch.seconds[:assembly]
+            emit(tag..., t, "assembly_seconds", now - assembled[])
+            assembled[] = now
+        end
+        if space !== nothing
+            for k in ENRICHED_PARTS
+                emit(tag..., t, "$(k)_seconds", space.seconds[k] - phases[k])
+            end
+            phases = copy(space.seconds)
         end
         emit(tag..., t, "report_seconds", report_seconds[])
         emit(tag..., t, "seconds", time() - start)

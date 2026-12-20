@@ -4035,6 +4035,63 @@ step and added a check on the quintic CFL. We also kept the stage
 limiter and the matched stage acceleration and jerk in the energy
 diagnostic to preserve the conventions of the archived series.
 
+On December 19 a reading of the merged code against the Fir timings
+found the step's part besides the projection, about 3.4 s on `d/8`'s
+195M nodes, 17 ns per node and step, about what 64 Zen 2 cores take for
+the bare benchmark ball. Two causes were visible in the code: the
+enriched ball's exterior workspaces and the interior's wave rate were
+`zeros`, a serial fill that placed all their pages on one NUMA domain,
+and the full assembly zeroed and added its rates with serial `fill!`
+and broadcasts, as `instant_rhs!` copied them back. The arrays are now
+placed by block owner, the packed state and the integrator's partition
+follow the threads that use them, and those passes are kernels by owner,
+with the same arithmetic. The log gained the stage's phases and the
+assemblies' share of the projection.
+
+Fir job 11866617 ran current `main` (5293feb) and the change side by side
+from the `d/4` checkpoint at step 11944 to 12008, a node each: the final
+states agree in every bit, and every row and flux sample is the same.
+The median step went from 3.00 s to 2.92 s, 2.5 %: the placement was
+not what cost the time. The new rows say what does. Of the 2.92 s the
+solve takes 2.51, the projection 2.26 of it: 0.66 the full assemblies
+and about 1.6 the planning and the local trials, about 0.1 s a trial at
+four trials a stage; the pairings, moments and differentiated force
+take about 0.24. The wave passes and exchanges of both grids take about
+0.17 s, the exterior rate's truncation 0.11 and the stage limiters 0.11,
+the copies 0.03 and the stage arithmetic about 0.02. In the same job's
+`bin/check_enriched_ball.jl 4 --timing` (11866619) a closure solve took
+0.73–0.92 s against 1.04–1.22 s with full trials. So a local trial
+still costs about a fifth of a full assembly, and the trials, not the
+field, are what a faster M7 step has to cut.
+
+`bin/profile_trial.jl` then timed a trial's pieces at the same
+checkpoint (job 11876811): a closure solve took 684 ms, 231 of them
+in the garbage collector, and allocated 1.1 GiB; a trial took 98 ms,
+79 of them the near rule, which allocated 172 MiB, and the full
+assembly 165 ms, its graded rule 225 MiB. On a small brick every
+source allocated, the `ParticleSource` too. The cause was in the host
+rules: `project_near_host!` and `project_tensor!` formed `Val(D)` and
+`Val(D - 1)` inside their threaded loops' closures, which hold `D` as a
+number, so every call through them dispatched at run time and boxed
+its arguments and result: the integrand with the source's tables, tens
+of kilobytes, and the 216-node accumulator. Formed before the loop, the
+near rule allocates a twelfth as much there, with the same bits.
+Passing the source and tables by reference and the breaks in a static
+vector, tried as well, gained nothing beyond that and were dropped.
+
+The jerk solve also stopped spending a trial on its confirmation: when
+the last two corrections predict convergence, the next evaluation is the
+full assembly, which the force reads to the same bits. Fir job
+11890410 ran the two changes against the previous commit from step
+11944 to 12008: every bit of the state, every row and flux sample are
+the same, and the median step went from 2.92 s to 2.20 s, the closure
+solve from 684 ms to 378 with no garbage collection (11890411, which
+also passed the transfer, instantaneous, dynamic and inspiral tests,
+bounds-checked, and `bin/check_enriched_ball.jl 4`). The jerk's
+corrections there fell by about 140 per iteration, so the prediction
+replaced the fourth trial at all three stage times checked
+(job 11895373).
+
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its

@@ -137,6 +137,25 @@ struct EnrichedBall{O,H}
     base::Vector{Float64}
     start::Int
     blocksize::Int
+    seconds::Dict{Symbol,Float64}       # wall-clock seconds by phase, summed
+end
+
+# The phases of a stage whose seconds `bin/binary.jl` reports: the whole
+# right-hand side, and of it the unpacking of the exterior, each wave's
+# exchange of u, gradient pass (with its exchange) and Laplacian pass,
+# both degree exchanges, the exterior rate's truncation and packing; the
+# force solve is the motion's own `:solve`. Then the stage limiter.
+const ENRICHED_PARTS = (:rhs, :unpack, :outer_exchange, :inner_exchange, :degree,
+                        :outer_gradient, :inner_gradient, :outer_laplacian,
+                        :inner_laplacian, :outer_truncation, :pack, :limiter)
+
+# `f()`, its wall-clock seconds added to phase `key` of `s`. Every phase
+# ends in a synchronized launch or host code, so the clock reads it whole.
+function timed(f, s::EnrichedBall, key::Symbol)
+    t0 = time_ns()
+    result = f()
+    s.seconds[key] += (time_ns() - t0) / 1e9
+    return result
 end
 
 function enriched_ball(po,width,hdiv,w0)
@@ -159,25 +178,63 @@ function enriched_ball(po,width,hdiv,w0)
         !mask[b] || any(x->abs(x+N*sb.spacings[b]/2)>width,sb.origins[b])
     end
     length(mask)-length(blocks)==Int(nr)^3 || error("inconsistent active block count")
-    n = EB.fieldlength(po)
-    return EnrichedBall(po,pi,width,faces,blocks,zeros(n),zeros(n),
-                        zeros(EB.fieldlength(pi)),EB.fieldlength(pi)+12,2N^3)
+    # The two exterior workspaces and the interior's wave rate, zeroed by
+    # block owner, so that their pages lie where the passes use them.
+    sv = EB.TreeAMR.statevector
+    return EnrichedBall(po,pi,width,faces,blocks,sv(low.fs),sv(low.fs),
+                        sv(high.fs),EB.fieldlength(pi)+12,2N^3,
+                        Dict(k => 0.0 for k in ENRICHED_PARTS))
 end
 
 # Only active blocks are in the RK state and the checkpoint. Its prefix
 # holds the inner remainders and both particle states, as in InspiralProblem.
+# Packed block `j` belongs to chunk `c` of `threadchunks(length(blocks))`,
+# which the packed limiter's launch runs on thread `c`; the copies run
+# there too.
 function transfer_outer!(s,packed,full,::Val{pack}) where pack
     n = s.blocksize
-    Threads.@threads for j in eachindex(s.blocks)
-        i = s.start+(j-1)*n+1
-        b = 1+(s.blocks[j]-1)*n
-        if pack
-            copyto!(packed,i,full,b,n)
-        else
-            copyto!(full,b,packed,i,n)
+    EB.TreeAMR.threaded_chunks(length(s.blocks)) do _, js
+        for j in js
+            i = s.start+(j-1)*n+1
+            b = 1+(s.blocks[j]-1)*n
+            if pack
+                copyto!(packed,i,full,b,n)
+            else
+                copyto!(full,b,packed,i,n)
+            end
         end
     end
     return full
+end
+
+# The packed state's partition by owner, as IMEXRungeKutta's `partition`
+# takes it: thread `c` holds the interior's blocks of its chunk (the
+# field's kernels' owner) and the packed exterior blocks of its chunk
+# (the copies' and the packed limiter's), thread 1 the particles too. The
+# stage arithmetic and the first touch of the integrator's arrays follow it.
+function enriched_partition(s)
+    inner = EB.owner_ranges(s.inner.wave.fs)
+    parts = [UnitRange{Int}[inner[c]] for c in 1:Threads.nthreads()]
+    n = s.blocksize
+    for (c, js) in enumerate(EB.TreeAMR.threadchunks(length(s.blocks)))
+        push!(parts[c], (s.start+(first(js)-1)*n+1):(s.start+last(js)*n))
+    end
+    push!(parts[1], (EB.fieldlength(s.inner)+1):s.start)
+    return parts
+end
+
+# A copy of the packed state `u` whose pages are first written by their
+# owners in `enriched_partition`: for the initial data, which are put
+# together serially, and for a state read from a checkpoint.
+function placed_state(s, u)
+    v = similar(u)
+    parts = enriched_partition(s)
+    EB.TreeAMR.threaded_chunks(length(parts)) do c, _
+        for r in parts[c]
+            copyto!(v, first(r), u, first(r), length(r))
+        end
+    end
+    return v
 end
 
 # --cfl is defined on the outer ball. Keep M7's step exactly and check
@@ -196,7 +253,7 @@ function enriched_initial(s,retarded)
     resize!(u,s.start+s.blocksize*length(s.blocks))
     outer = dynamic_initial_state(s.outer;retarded)
     transfer_outer!(s,u,outer,Val(true))
-    return u
+    return placed_state(s,u)
 end
 
 function scatter_exchange!(w,u,t)
@@ -208,32 +265,41 @@ end
 
 function enriched_wave!(s,u,t)
     low,high = s.outer.wave,s.inner.wave
-    a = transfer_outer!(s,u,s.low,Val(false))
+    a = timed(() -> transfer_outer!(s,u,s.low,Val(false)), s, :unpack)
     b = field_state(u,s.inner)
-    scatter_exchange!(low,a,t)
-    scatter_exchange!(high,b,t)
-    exchange_degree!(s.faces,low.ufs.work,high.ufs.work,Val(false))
-    EB.gradient_pass!(low,low.metric,t,statearray(a,low.fs))
-    EB.gradient_pass!(high,high.metric,t,statearray(b,high.fs))
-    exchange_degree!(s.faces,low.cartgrad.work,map(g->g.work,high.grads),Val(true))
-    EB.laplacian_pass!(s.rate,a,low,low.metric)
-    EB.laplacian_pass!(s.base,b,high,high.metric)
+    timed(() -> scatter_exchange!(low,a,t), s, :outer_exchange)
+    timed(() -> scatter_exchange!(high,b,t), s, :inner_exchange)
+    timed(s, :degree) do
+        exchange_degree!(s.faces,low.ufs.work,high.ufs.work,Val(false))
+    end
+    timed(() -> EB.gradient_pass!(low,low.metric,t,statearray(a,low.fs)), s, :outer_gradient)
+    timed(() -> EB.gradient_pass!(high,high.metric,t,statearray(b,high.fs)), s,
+          :inner_gradient)
+    timed(s, :degree) do
+        exchange_degree!(s.faces,low.cartgrad.work,map(g->g.work,high.grads),Val(true))
+    end
+    timed(() -> EB.laplacian_pass!(s.rate,a,low,low.metric), s, :outer_laplacian)
+    timed(() -> EB.laplacian_pass!(s.base,b,high,high.metric), s, :inner_laplacian)
     return nothing
 end
 
 function enriched_rhs!(du,u,s,t)
+    t0 = time_ns()
     p = s.inner
     enriched_wave!(s,u,t)
-    truncate_state!(s.rate,s.outer.wave)
-    transfer_outer!(s,du,s.rate,Val(true))
+    timed(() -> truncate_state!(s.rate,s.outer.wave), s, :outer_truncation)
+    timed(() -> transfer_outer!(s,du,s.rate,Val(true)), s, :pack)
     sc = p.motion.motion.scratch
     rates = field_state(du,p)
     state = EB.tally(()->EB.solve_instant!(rates,s.base,p,u,t),sc,:solve)
     EB.set_particle_states!(du,p,map(last,particle_state(u,p)),map(tr->tr.a,state))
+    s.seconds[:rhs] += (time_ns() - t0) / 1e9
     return nothing
 end
 
-function enriched_limit!(u,integ,s,t)
+enriched_limit!(u,integ,s,t) = timed(() -> limit_packed!(u,s), s, :limiter)
+
+function limit_packed!(u,s)
     truncate_state!(field_state(u,s.inner),s.inner.wave)
     wave = s.outer.wave
     wave.truncate || return nothing
@@ -247,7 +313,7 @@ end
 function enriched_integrator(s,u,tend,dt)
     prob = EB.IMEXProblem(enriched_rhs!,nothing,u,(0.,tend),s)
     return EB.init(prob,EB.RK4();dt,stage_limiter=enriched_limit!,step_limiter=enriched_limit!,
-                   alias_u0=true,partition=:even)
+                   alias_u0=true,partition=enriched_partition(s))
 end
 
 # Some R=4 quadrature points lie inside the enriched cube, even at

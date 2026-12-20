@@ -177,11 +177,15 @@ mutable struct DynamicScratch
 end
 
 DynamicScratch() = DynamicScratch(nothing, nothing, nothing, nothing, false, nothing,
-                                  nothing, Dict(k => 0.0 for k in SOLVE_PARTS))
+                                  nothing,
+                                  Dict(k => 0.0 for k in (SOLVE_PARTS..., :assembly)))
 
 # The parts of a solve whose seconds `solve_seconds` reports: the whole
 # solve, `LΠ`'s `wave_rhs!`, the source's projections, the residuals
-# (those of the Jacobian included) and the Jacobians.
+# (those of the Jacobian included) and the Jacobians. The scratch also
+# keeps `:assembly`, the part of `:projection` that an instantaneous
+# split's full assembly at convergence takes after local trials, which
+# `bin/binary.jl` reports on its own.
 const SOLVE_PARTS = (:solve, :laplacian, :projection, :residual, :jacobian)
 
 # `f()`, its wall-clock seconds added to part `key` of `sc`.

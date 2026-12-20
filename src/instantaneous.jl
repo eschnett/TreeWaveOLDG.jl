@@ -378,6 +378,34 @@ function project_instant!(a, p, state, plan)
     return nothing
 end
 
+# The full assembly's passes over the whole field, each block by its
+# owner, as the field's kernels run: a serial `fill!` or broadcast there
+# takes a share of the stage on a many-core node, and as the first write
+# of a fresh array it puts every page on one NUMA domain. Each entry is
+# the broadcast's own arithmetic, so the result is the same to the bit.
+@kernel function owner_zero_kernel!(a)
+    I = @index(Global, NTuple)
+    @inbounds a[I...] = zero(eltype(a))
+end
+
+@kernel function owner_add_kernel!(a, @Const(b))
+    I = @index(Global, NTuple)
+    @inbounds a[I...] += b[I...]
+end
+
+@kernel function owner_copy_kernel!(a, @Const(b))
+    I = @index(Global, NTuple)
+    @inbounds a[I...] = b[I...]
+end
+
+function owner_pass!(kernel, fs, a, args...)
+    backend = get_backend(fs.work)
+    xs = map(x -> statearray(x, fs), (a, args...))
+    TreeAMR.launch_by_owner!(kernel, backend, xs...; ndrange=size(first(xs)))
+    synchronize(backend)
+    return a
+end
+
 # A trial writes just the selected blocks. No value outside them is
 # read until the full assembly at convergence.
 function sourced_rates!(rates, base, p, state, plan=instant_plan(p, state), trial=nothing)
@@ -387,7 +415,7 @@ function sourced_rates!(rates, base, p, state, plan=instant_plan(p, state), tria
     P1 = order(p.wave.element) + 1
     E = p.wave.fs.forest.N ÷ P1
     if trial === nothing
-        fill!(rates, zero(eltype(rates)))
+        owner_pass!(owner_zero_kernel!, p.wave.fs, rates)
     else
         Threads.@threads for b in blocks
             fill!(selectdim(a, 5, b), zero(eltype(rates)))
@@ -401,7 +429,7 @@ function sourced_rates!(rates, base, p, state, plan=instant_plan(p, state), tria
     end
     if trial === nothing
         p.motion.truncate_first && truncate_variable!(rates, p.wave, 1)
-        rates .+= base
+        owner_pass!(owner_add_kernel!, p.wave.fs, rates, base)
         truncate_state!(rates, p.wave)
     else
         limit(i) = p.wave.truncate &&
@@ -461,14 +489,26 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
     trial = planned ? tally(() -> trial_plan(p, plan), dyn.scratch, :projection) : nothing
     counts = Int[]
     residuals = eltype(u)[]
+    # Whether `rates` hold the full assembly at `state`. Once the last two
+    # jerk corrections predict that the next residual converges, the trial
+    # is the full assembly instead: the force reads the same values from
+    # it, to the bit, and a converged state needs it anyway. A prediction
+    # that fails costs one full assembly beyond a trial, and nothing else.
+    assembled = false
     for jerk in (false,true)
         # Diagnostics on accepted states need only the algebraic solve.
         jerk && acceleration_only && return state
         geometric = jerk ? map(k -> differentiated_moments(p,fu,state,k),inds) : nothing
+        sizes = eltype(u)[]
         for iter in 1:24
             if jerk
+                assembled = trial !== nothing && length(sizes) >= 2 &&
+                            sizes[end]^2 <= dyn.tol*sizes[end-1]
                 tally(dyn.scratch, :projection) do
-                    if planned
+                    if assembled
+                        tally(() -> sourced_rates!(rates, base, p, state, plan),
+                              dyn.scratch, :assembly)
+                    elseif planned
                         sourced_rates!(rates, base, p, state, plan, trial)
                     else
                         assemble_rates!(rates, base, p, state)
@@ -495,11 +535,14 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
                 break
             end
             iter == 24 && error("instantaneous force solve failed at t=$t, jerk=$jerk, residual=$(maximum(abs,step))")
+            jerk && push!(sizes, maximum(abs,step))
             state = map(k -> corrected(state[k],SVector{3}(step[3k-2:3k]),jerk),inds)
         end
     end
-    if trial !== nothing
-        tally(() -> sourced_rates!(rates, base, p, state, plan), dyn.scratch, :projection)
+    if trial !== nothing && !assembled
+        tally(dyn.scratch, :projection) do
+            tally(() -> sourced_rates!(rates, base, p, state, plan), dyn.scratch, :assembly)
+        end
     end
     dyn.scratch.last = (;trajs=state,t,iterations=sum(counts),projections=last(counts),
                         residual=first(residuals),jerk_residual=last(residuals))
@@ -514,7 +557,7 @@ function instant_rhs!(du,u,p,t)
         sc = m.scratch
         sc.w === nothing && (sc.w=similar(fu))
         state = tally(() -> solve_instant!(sc.w,fdu,p,u,t),sc,:solve)
-        copyto!(fdu,sc.w)
+        owner_pass!(owner_copy_kernel!, p.wave.fs, fdu, sc.w)
     else
         state = m.path(t)
         wave_rhs!(p.scratch.base, fu, p.wave, t)
