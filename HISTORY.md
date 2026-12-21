@@ -4092,6 +4092,22 @@ corrections there fell by about 140 per iteration, so the prediction
 replaced the fourth trial at all three stage times checked
 (job 11895373).
 
+After the merge another agent's review confirmed that the exterior
+rate's truncation in `enriched_rhs!` was redundant: the projection is
+linear and idempotent, and the stage and step limiters apply it to the
+same combination of rates, so it changes the state by rounding only.
+Nothing reads the exterior rate but the integrator, since the window
+lies inside the quintic cube. The interior's rate truncation stays,
+since the force reads those rates. Fir job 12081030 ran `main`
+(79daa6d) and the change side by side from step 11944 to 12008: the
+largest state difference was `1.1·10⁻¹⁵`, the separation, phase and
+positions the same to the bit, the velocities within `3·10⁻²¹`, the
+forces within `4·10⁻¹⁸`, the fluxes within `2·10⁻²⁰`, and every
+iteration and trial count the same. The median step went from 2.08 s
+to 1.89 s; `main`'s own step was 2.08 s on that node against 2.20 s in
+job 11890410, the spread between nodes. `bin/check_enriched_ball.jl 4`
+passed (12081031).
+
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its

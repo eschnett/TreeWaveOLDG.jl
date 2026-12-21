@@ -9491,19 +9491,21 @@ None of it changes the arithmetic.
 **Timing.** The binary's log splits a stage's cost by phase
 (`ENRICHED_PARTS`; the rows in `bin/binary.jl`'s header): the unpacking,
 each wave's exchange, gradient and Laplacian passes, the degree
-exchanges, the exterior rate's truncation, the packing, the solve, and
-the stage limiter; `step_seconds` less the right-hand sides and the
+exchanges, the packing, the solve, and the stage limiter; `step_seconds` less the right-hand sides and the
 limiters is the stage arithmetic. `assembly_seconds` is the part of
 `projection_seconds` that the full assemblies took. Every phase ends in
 a synchronized launch or host code: a CPU launch is synchronous under
 PoCL.
 
-At `d/4` near `t = 93` on one Fir node (job 11890410, medians over 63
-steps) a step takes 2.20 s: the solve 1.79, of which the projection
-1.55 (the full assemblies 0.48, the planning and three local trials a
-stage the rest); both grids' wave passes and exchanges about 0.17, the
-exterior rate's truncation 0.11, the stage limiters 0.12, the copies
-0.03 and the stage arithmetic about 0.02. A closure solve allocates
+At `d/4` near `t = 93` on one Fir node (job 12081030, medians over 63
+steps) a step takes 1.89 s: the solve 1.59, of which the projection
+1.34 (the full assemblies 0.43, the planning and three local trials a
+stage the rest); both grids' wave passes and exchanges about 0.16, the
+stage limiters 0.11, the copies 0.03 and the stage arithmetic about
+0.02. The exterior rate is not truncated, since the stage limiter
+truncates the exterior state, a linear projection of the same
+combination; truncating the rate as well cost 0.11 s a step and changed
+the state by rounding only. A closure solve allocates
 69 MiB and collects no garbage; a trial takes 71 ms, 52 of them the
 near rule, which evaluates the nested-dual source at every point of the
 nested rule, and the full assembly 106 ms, the graded and near rules

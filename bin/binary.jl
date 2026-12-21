@@ -116,9 +116,8 @@
 #   `outer_exchange_seconds` and `inner_exchange_seconds` (u's),
 #   `degree_seconds` (both degree exchanges), `outer_gradient_seconds`
 #   and `inner_gradient_seconds` (with their exchanges),
-#   `outer_laplacian_seconds`, `inner_laplacian_seconds`,
-#   `outer_truncation_seconds` (the exterior rate's), `pack_seconds` and
-#   `solve_seconds`; then `limiter_seconds`, the stage limiters. What
+#   `outer_laplacian_seconds`, `inner_laplacian_seconds`, `pack_seconds`
+#   and `solve_seconds`; then `limiter_seconds`, the stage limiters. What
 #   `step_seconds` has beyond `rhs_seconds` and `limiter_seconds` is the
 #   stage arithmetic.
 #   `report_seconds` is the last report's, these rows' own cost.
