@@ -4108,6 +4108,57 @@ to 1.89 s; `main`'s own step was 2.08 s on that node against 2.20 s in
 job 11890410, the spread between nodes. `bin/check_enriched_ball.jl 4`
 passed (12081031).
 
+**The jerk's start and the solver's tolerances, 2026-12-22.** The same
+review proposed starting the jerk from the proxy's instead of the
+prescribed past's, and asked whether that paid for a tolerance of
+`10⁻¹²`. `bin/jerk_start.jl` first solved every stage of short
+stretches both ways: late in the run the past's jerk was off by
+`1.3·10⁻⁴` and the proxy's by `1–2·10⁻⁷`, at `d/4`, `d/6` and `d/8`
+alike, so that the proxy took three evaluations a stage where the past
+took four or five, and four at `10⁻¹²`. That is a tenth or less of the
+RMS error the replay found above, which was not traced. In the
+hand-over the proxy cost an evaluation more in 26 of 1197 stages, all
+before `t = 1`, and saved one in 415.
+
+The owner then asked for evolutions, keeping `10⁻¹⁰` unless `10⁻¹²` was
+meaningfully more accurate or free. Each ran on Fir from the initial
+data to `t = 16.25`, through the hand-over, and from the archived
+checkpoints to a step at which a support straddles a face. On one node,
+a step of each solver in turn (12518693–5), the medians were
+
+| Step, s | `d/4` | `d/6` | `d/8` |
+|---|---:|---:|---:|
+| past, `10⁻¹⁰` | 1.81 | 3.02 | 4.12 |
+| proxy, `10⁻¹⁰` | 1.49 | 2.39 | 3.50 |
+| proxy, `10⁻¹²` | 1.81 | 2.78 | 3.82 |
+
+The largest differences from the proxy's run at `10⁻¹²`, of the phase
+in radians, the total force, and the reconstructed field at the last
+step, relative, in the L2 norm of the quintic cube:
+
+| Run | | hand-over, `d/4` | `d/4`, `t = 82–96` | `d/6`, 90–96 | `d/8`, 94–96 |
+|---|---|---:|---:|---:|---:|
+| past or proxy, `10⁻¹⁰` for both | phase | `1.6·10⁻⁹` | `5.0·10⁻⁸` | `9.5·10⁻¹⁰` | `3.4·10⁻¹⁰` |
+| | force | `1.4·10⁻¹⁰` | `3.0·10⁻⁹` | `3.0·10⁻¹⁰` | `5.7·10⁻¹¹` |
+| | field | `2.8·10⁻⁹` | `1.2·10⁻⁷` | `1.3·10⁻⁸` | `2.4·10⁻⁹` |
+| proxy, jerk `10⁻¹⁰`, acceleration `10⁻¹²` | phase | `2.1·10⁻¹³` | `3.9·10⁻¹³` | `2.9·10⁻¹⁴` | `2.3·10⁻¹⁵` |
+| | force | `2.0·10⁻¹⁴` | `2.5·10⁻¹⁴` | `6.9·10⁻¹⁵` | `5.8·10⁻¹⁵` |
+| | field | `5.1·10⁻¹²` | `4.1·10⁻¹²` | `8.3·10⁻¹²` | `1.0·10⁻¹¹` |
+
+The two starts at `10⁻¹⁰` agreed with each other to `2·10⁻¹²` rad, and
+the two at `10⁻¹²` through the hand-over to `3·10⁻¹⁵`. So neither the
+start nor the jerk's tolerance made the difference: one tolerance had
+stopped both solves, and the acceleration's residual, about `9·10⁻¹¹`
+in nearly every late step and of one direction, added up. The jerk stays
+at `10⁻¹⁰`, and the acceleration goes to `10⁻¹²`, for 3 ms a stage. The
+differences at crossings were no larger than elsewhere.
+
+The archived five-period runs solved both to `10⁻¹⁰`. Their phase then
+carries an error of this kind, over one late period at `d/4` twice the
+`2.6·10⁻⁸` by which `d/6` and `d/8` differ in the fifth. What it comes
+to over five periods, and how much of it the meshes share, was not
+measured **(open)**.
+
 ### What the plan said of its finished milestones
 
 `INSPIRAL-PLAN.md` keeps one line for each finished milestone. Its

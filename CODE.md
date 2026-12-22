@@ -9332,9 +9332,21 @@ kernels, the analytic field and momentum, the hand-over weight and
 the projected grid rates evaluated at the trial jerk. Each correction
 divides a body’s residual by $M[(1-\sigma)+\sigma\gamma]$, with
 $\sigma$ the hand-over weight. The solver recomputes the complete
-residual after the correction. The production setting is an absolute tolerance
-of $10^{-10}$ on the largest component of the scaled residual. Each
-stage starts from the prescribed past evaluated at that time.
+residual after the correction. Each stage starts afresh, with nothing
+kept from the last: the acceleration from the prescribed past's at that
+time, and the jerk from
+the proxy's at the solved acceleration, which costs one or two
+evaluations fewer than the past's jerk (`jerk_start = :past`). The
+tolerances are absolute, on the largest component of the scaled
+residual: $10^{-10}$ for the jerk (`--solve-tol`), and $10^{-12}$ for the
+acceleration, or the jerk's where that is less. They differ because
+their errors act differently. What is left of the acceleration keeps its
+direction from stage to stage and adds up along the orbit: at $10^{-10}$
+it moved the phase at $d/4$ by $5\cdot10^{-8}$ rad in 14.3 time units,
+where the jerk's $10^{-10}$ moves it by $4\cdot10^{-13}$. And the
+acceleration's iterations project no source, so its two decades cost
+3 ms a stage, where the jerk's would cost an evaluation, 9 to 21 % of
+a step.
 
 Initial data add $H_{\rm old}-H$ and $K_{\rm old}-K$ to the original
 retarded-past remainders before nodal momentum truncation. This keeps
@@ -9408,10 +9420,14 @@ Once the last two jerk corrections predict that the next residual
 converges, `s₃²/s₂ ≤ tol`, that evaluation is the full assembly instead
 of a trial: the force reads the same values from it, so the solve takes
 the same course to the bit, and a converged state needs it anyway. At
-the `d/4` checkpoint at `t = 93.3` the corrections fall by about 140
-each, `1.3·10⁻⁴`, `9·10⁻⁷`, `7·10⁻⁹`, and the prediction, `5·10⁻¹¹`,
-replaces the fourth trial. A prediction that fails costs one full
-assembly beyond a trial.
+the `d/4` checkpoint at `t = 93.3` the corrections from the proxy's jerk
+fall by about 170 each, `1.6·10⁻⁷` and `9·10⁻¹⁰`, and the prediction,
+`5·10⁻¹²`, makes the third evaluation the full assembly. A prediction
+that fails costs one full assembly beyond a trial.
+
+`bin/jerk_start.jl` measures both starts at every stage of a run, and
+`bin/compare_jerk_starts.jl` compares the reconstructed fields of two
+runs and times the solvers on one node, a step of each in turn.
 
 `test/instantaneous_tests.jl` compares the two projected rates with
 independent scalar projections and checks the differentiated residual
@@ -9497,12 +9513,12 @@ limiters is the stage arithmetic. `assembly_seconds` is the part of
 a synchronized launch or host code: a CPU launch is synchronous under
 PoCL.
 
-At `d/4` near `t = 93` on one Fir node (job 12081030, medians over 63
-steps) a step takes 1.89 s: the solve 1.59, of which the projection
-1.34 (the full assemblies 0.43, the planning and three local trials a
-stage the rest); both grids' wave passes and exchanges about 0.16, the
-stage limiters 0.11, the copies 0.03 and the stage arithmetic about
-0.02. The exterior rate is not truncated, since the stage limiter
+At `d/4` from `t = 82` to 96 on one Fir node (job 12541618, medians
+over the steps) a step takes 1.65 s: the solve 1.34, of which the
+projection 1.10 (the full assemblies 0.45, the planning and two local
+trials a stage the rest); both grids' wave passes and exchanges about
+0.14, the stage limiters 0.11, the copies 0.03 and the stage arithmetic
+about 0.02. The exterior rate is not truncated, since the stage limiter
 truncates the exterior state, a linear projection of the same
 combination; truncating the rate as well cost 0.11 s a step and changed
 the state by rounding only. A closure solve allocates
