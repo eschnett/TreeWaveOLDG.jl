@@ -143,11 +143,11 @@ end
 # The phases of a stage whose seconds `bin/binary.jl` reports: the whole
 # right-hand side, and of it the unpacking of the exterior, each wave's
 # exchange of u, gradient pass (with its exchange) and Laplacian pass,
-# both degree exchanges, the exterior rate's truncation and packing; the
-# force solve is the motion's own `:solve`. Then the stage limiter.
+# both degree exchanges and the exterior rate's packing; the force solve
+# is the motion's own `:solve`. Then the stage limiter.
 const ENRICHED_PARTS = (:rhs, :unpack, :outer_exchange, :inner_exchange, :degree,
                         :outer_gradient, :inner_gradient, :outer_laplacian,
-                        :inner_laplacian, :outer_truncation, :pack, :limiter)
+                        :inner_laplacian, :pack, :limiter)
 
 # `f()`, its wall-clock seconds added to phase `key` of `s`. Every phase
 # ends in a synchronized launch or host code, so the clock reads it whole.
@@ -287,7 +287,11 @@ function enriched_rhs!(du,u,s,t)
     t0 = time_ns()
     p = s.inner
     enriched_wave!(s,u,t)
-    timed(() -> truncate_state!(s.rate,s.outer.wave), s, :outer_truncation)
+    # The exterior rate is not truncated: nothing reads it but the
+    # integrator, and the stage and step limiters truncate the exterior
+    # state, a linear projection of the same combination, so the rate's
+    # own truncation changed the state by rounding only. The interior's
+    # rates are truncated in `sourced_rates!`, since the force reads them.
     timed(() -> transfer_outer!(s,du,s.rate,Val(true)), s, :pack)
     sc = p.motion.motion.scratch
     rates = field_state(du,p)

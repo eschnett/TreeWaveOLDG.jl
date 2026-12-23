@@ -159,7 +159,9 @@ end
     record = dyn.scratch.last
     state = record.trajs
     tr = only(state)
-    @test record.residual < 3e-10
+    # A residual acceleration of one sign adds up along the orbit: it
+    # must not stop at the jerk's tolerance.
+    @test record.residual < 3e-12
     @test record.jerk_residual < 3e-10
     @test only(particle_state(du, p)) == (tr.v, tr.a)
     f = only(EB.accepted_forces(p, u, 0.))
@@ -192,6 +194,24 @@ end
     end
     h = 2.5e-5
     @test norm((residual(h) - residual(-h))/(2h)) < 1e-8
+
+    # The jerk's start may change the iteration, not the equation: a
+    # start that leaked into the acceleration or was never corrected
+    # would leave the two solves apart by more than their tolerance.
+    @test split.jerk_start === :proxy
+    guess = only(EB.proxy_fields(split.proxy, state)).ȧ
+    @test first(record.jerk_steps) >= .5maximum(abs, guess - tr.ȧ)
+    rate(start, tol) = (r = similar(base);
+        s = EB.solve_instant!(r, base, p, u, 0.; jerk_start=start, tol); (r, only(s)))
+    r1, s1 = rate(:proxy, 1e-10)
+    r2, s2 = rate(:past, 1e-10)
+    r3, s3 = rate(:proxy, 1e-12)
+    @test r1 == field_state(du, p) && s1.ȧ == tr.ȧ
+    @test s1.a == s2.a
+    @test maximum(abs, s1.ȧ - s3.ȧ) < 2e-10
+    @test maximum(abs, s2.ȧ - s3.ȧ) < 2e-10
+    @test maximum(abs, r1 - r2) < 1e-9
+    @test_throws ArgumentError Instantaneous(dyn, HarmonicProxy(.16); jerk_start=:last)
 end
 
 @testset "The degree exchange preserves quadratics in both directions" begin

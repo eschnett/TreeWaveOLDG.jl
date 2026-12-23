@@ -643,8 +643,11 @@ Each is the rule; the `CODE.md` section named after it has the reason.
   CPU rank, with `--hdiv=4`, `6` or `8` and distinct output paths.
   It selects the instantaneous split, relative-force predictor, projected
   first source and quintic cube. The old `--source-addot=predicted`
-  changes a different closure. Both sources and their limiters must enter
-  the differentiated force. Pair the logged stage jerk with its stage
+  changes a different closure. Keep the acceleration's tolerance at
+  `1e-12`: at the jerk's `1e-10` its residual adds up along the orbit to
+  more phase than `d/6` and `d/8` differ by. Both sources and their
+  limiters must enter the differentiated force. Pair the logged stage
+  jerk with its stage
   acceleration for energy. For accepted force use `accepted_total`
   (“The instantaneous M7 split”, “Local quintic elements on the M7 ball”).
 - **A path's jets may jump during a run only from `a⃜` up.** The source

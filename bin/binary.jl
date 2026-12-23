@@ -13,6 +13,7 @@
 #         [--ckevery=7200] [--stop-at-step=N] [--inspiral] [--instantaneous]
 #         [--truncate-first] [--relative-proxy] [--accepted-forces]
 #         [--degree-width=0] [--finest=w0] [--m7-baseline]
+#         [--jerk-start=proxy] [--solve-tol=1e-10]
 #
 # For new inspirals start with --m7-baseline (bin/m7_baseline.jl).
 # This selects the five-period instantaneous method on one CPU rank.
@@ -116,9 +117,8 @@
 #   `outer_exchange_seconds` and `inner_exchange_seconds` (u's),
 #   `degree_seconds` (both degree exchanges), `outer_gradient_seconds`
 #   and `inner_gradient_seconds` (with their exchanges),
-#   `outer_laplacian_seconds`, `inner_laplacian_seconds`,
-#   `outer_truncation_seconds` (the exterior rate's), `pack_seconds` and
-#   `solve_seconds`; then `limiter_seconds`, the stage limiters. What
+#   `outer_laplacian_seconds`, `inner_laplacian_seconds`, `pack_seconds`
+#   and `solve_seconds`; then `limiter_seconds`, the stage limiters. What
 #   `step_seconds` has beyond `rhs_seconds` and `limiter_seconds` is the
 #   stage arithmetic.
 #   `report_seconds` is the last report's, these rows' own cost.
@@ -212,8 +212,14 @@ function binary_evolve(backend)
     q = sqrt(q2)
     ms = (ParticleModel(; Q=q, ℓ, M=1.0), ParticleModel(; Q=-q, ℓ, M=1.0))
     f, past = newtonian_binary(ms, d0, v; centre=o, past=T, ramp, n, inspiral)
+    # The tolerance of a dynamic motion's solve, the instantaneous
+    # split's of its jerk alone, and where that split's jerk iteration
+    # starts, `proxy` or `past`.
+    solve_tol = parse(Float64, option("solve-tol", "1e-10"))
+    jerk_start = Symbol(option("jerk-start", "proxy"))
     motion = prescribed ? past :
              Dynamic((NoForce(), NoForce()), past; interaction=f, onset, n2, source_tol,
+                     tol=solve_tol,
                      source_addot, source_tau,
                      predictor_external=κ == 0 ? (NoForce(), NoForce()) :
                                         (DipoleDrag(o, q2, κ), DipoleDrag(o, q2, κ)))
@@ -229,7 +235,7 @@ function binary_evolve(backend)
     (truncate_first || relative) && !instant && throw(ArgumentError(
         "--truncate-first and --relative-proxy require --instantaneous"))
     proxy = relative ? RelativeForceProxy() : BinaryProxy(Ω^2*d0^3)
-    particle_motion = instant ? Instantaneous(motion, proxy; truncate_first) : motion
+    particle_motion = instant ? Instantaneous(motion, proxy; truncate_first, jerk_start) : motion
     outer = InspiralProblem(wave, ms, Window(o, wR₁, wR₂; continuity=P + 1), particle_motion; order)
     space = iszero(width) ? nothing : enriched_ball(outer,width,hdiv,finest)
     p = space===nothing ? outer : space.inner
@@ -274,6 +280,8 @@ function binary_evolve(backend)
     emit(tag..., 0.0, "source_addot_predicted", source_addot === :predicted ? 1 : 0)
     emit(tag..., 0.0, "source_addot_corrected", source_addot === :corrected ? 1 : 0)
     emit(tag..., 0.0, "source_tau", source_tau)
+    prescribed || emit(tag..., 0.0, "solve_tol", solve_tol)
+    instant && emit(tag..., 0.0, "jerk_start_proxy", jerk_start === :proxy ? 1 : 0)
     emit(tag..., 0.0, "predictor_drag", κ)
     emit(tag..., 0.0, "nodes", rank_reduce(+, p.wave.fs, (length(u0)-12) ÷ 2))
     width>0 && emit(tag...,0.0,"degree_width",width)

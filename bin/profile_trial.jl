@@ -29,6 +29,19 @@ function baseline_ball(hdiv)
     return enriched_ball(outer, width, hdiv, w0)
 end
 
+# The same enriched ball, its workspaces shared, with another start and
+# tolerance of the jerk solve and a solver record of its own.
+function with_solver(s, jerk_start, tol)
+    p = s.inner
+    m = p.motion.motion
+    dyn = Dynamic(m.external, m.past; m.interaction, m.onset, m.n2, m.rule, tol,
+                  m.source_tol, m.source_addot, m.source_tau, m.predictor_external)
+    motion = Instantaneous(dyn, p.motion.proxy; p.motion.truncate_first, jerk_start)
+    inner = InspiralProblem(p.wave, p.models, p.window, motion; p.order)
+    return EnrichedBall(s.outer, inner, s.width, s.faces, s.blocks, s.low, s.rate, s.base,
+                        s.start, s.blocksize, Dict(k => 0.0 for k in ENRICHED_PARTS))
+end
+
 # The median over `n` calls of `f()`, after one to warm up: seconds, GC
 # seconds and bytes.
 function measure(f, n)

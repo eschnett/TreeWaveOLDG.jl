@@ -85,7 +85,7 @@ function displace(state, t)
 end
 
 """
-    Instantaneous(motion, proxy; truncate_first=false)
+    Instantaneous(motion, proxy; truncate_first=false, jerk_start=:proxy)
 
 Use independent analytic field and momentum subtractions for a
 prescribed or dynamic `InspiralProblem`. The analytic field uses the
@@ -93,14 +93,23 @@ actual acceleration and the proxy's two higher coefficients. Its
 derivative along the proxy motion supplies the analytic momentum.
 With `truncate_first=true`, project the first source into the same
 element space as the truncated momentum after shared-node averaging.
+A dynamic motion's jerk solve starts from the proxy's jerk at the solved
+acceleration, or with `jerk_start=:past` from the assumed past's. Both
+solve the same equation to the motion's `tol`, and the acceleration to
+`1e-12` or that, whichever is less.
 See "The instantaneous M7 split" in `CODE.md` for the two grid sources.
 """
 struct Instantaneous{M,P}
     motion::M
     proxy::P
     truncate_first::Bool
+    jerk_start::Symbol
 end
-Instantaneous(motion, proxy; truncate_first=false) = Instantaneous(motion, proxy, truncate_first)
+function Instantaneous(motion, proxy; truncate_first=false, jerk_start::Symbol=:proxy)
+    jerk_start in (:past, :proxy) || throw(ArgumentError(
+        "jerk_start must be :past or :proxy, got :$jerk_start"))
+    return Instantaneous(motion, proxy, truncate_first, jerk_start)
+end
 retarded_path(m::Instantaneous) = retarded_path(m.motion)
 kernel_trajectories(m::Instantaneous,p::InspiralProblem,u,t) =
     kernel_trajectories(m.motion,p,u,t)
@@ -463,8 +472,16 @@ end
 # projections for the jerk. No guesses or history from earlier stages.
 # A restricted spatial discretization must supply the same projected grid
 # rate to the differentiated force equation and to the time integrator.
+#
+# The jerk starts from the proxy's at the solved acceleration, a function
+# of the stage's state alone, or from the past's at `t`. The motion says
+# which, and the jerk's tolerance. The acceleration is solved to 1e-12 at
+# least: what is left of it pushes the particles the same way at every
+# stage, so it adds up along the orbit, and its iterations project no
+# source.
 function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
-                        acceleration_only=false)
+                        acceleration_only=false, jerk_start::Symbol=p.motion.jerk_start,
+                        tol=p.motion.motion.tol, acceleration_tol=min(tol,1e-12))
     dyn = p.motion.motion
     past = dyn.past.path(t)
     zv = particle_state(u,p)
@@ -495,15 +512,19 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
     # it, to the bit, and a converged state needs it anyway. A prediction
     # that fails costs one full assembly beyond a trial, and nothing else.
     assembled = false
+    sizes = eltype(u)[]                 # the jerk's scaled corrections
     for jerk in (false,true)
         # Diagnostics on accepted states need only the algebraic solve.
         jerk && acceleration_only && return state
+        if jerk && jerk_start === :proxy
+            state = map((s,g) -> Trajectory(;s.z,s.v,s.a,ȧ=g.ȧ),state,
+                        proxy_fields(p.motion.proxy,state))
+        end
         geometric = jerk ? map(k -> differentiated_moments(p,fu,state,k),inds) : nothing
-        sizes = eltype(u)[]
         for iter in 1:24
             if jerk
                 assembled = trial !== nothing && length(sizes) >= 2 &&
-                            sizes[end]^2 <= dyn.tol*sizes[end-1]
+                            sizes[end]^2 <= tol*sizes[end-1]
                 tally(dyn.scratch, :projection) do
                     if assembled
                         tally(() -> sourced_rates!(rates, base, p, state, plan),
@@ -529,13 +550,13 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
                 errors = map(k -> instant_equation(p,state,k,t,past,moments[k]),inds)
             end
             step = rank_agree(p.wave.fs,collect(reduce(vcat,map(/,errors,inertia))))
-            if maximum(abs,step) <= dyn.tol
+            jerk && push!(sizes, maximum(abs,step))
+            if maximum(abs,step) <= (jerk ? tol : acceleration_tol)
                 push!(counts,iter)
                 push!(residuals,maximum(s -> norm(s),errors))
                 break
             end
             iter == 24 && error("instantaneous force solve failed at t=$t, jerk=$jerk, residual=$(maximum(abs,step))")
-            jerk && push!(sizes, maximum(abs,step))
             state = map(k -> corrected(state[k],SVector{3}(step[3k-2:3k]),jerk),inds)
         end
     end
@@ -545,7 +566,8 @@ function solve_instant!(rates,base,p,u,t,assemble_rates! = sourced_rates!;
         end
     end
     dyn.scratch.last = (;trajs=state,t,iterations=sum(counts),projections=last(counts),
-                        residual=first(residuals),jerk_residual=last(residuals))
+                        residual=first(residuals),jerk_residual=last(residuals),
+                        jerk_steps=sizes)
     return state
 end
 
