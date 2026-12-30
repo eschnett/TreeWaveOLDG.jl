@@ -26,8 +26,7 @@ mpi_threads(mode) = mode === :quick ? (2, 1) : (3, 3, 1)
 # process only waiting for them; three cores, the default budget, hold the
 # quick tier's job, and the others' oversubscribe them as CI's cells always
 # have. `TREEWAVEOLDG_TEST_MPI=1` or `0` decides it by hand — `0` for a
-# runner whose memory cannot hold three ranks of about 2 GB (a 7 GB macOS
-# runner, CI's scheduled run).
+# machine whose memory cannot hold three ranks of about 2 GB.
 function mpi_runnable()
     choice = get(ENV, "TREEWAVEOLDG_TEST_MPI", "")
     choice == "1" && return true

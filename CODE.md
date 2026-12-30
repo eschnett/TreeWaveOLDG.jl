@@ -4347,13 +4347,12 @@ ForwardDiff 1 (time and space derivatives by dual numbers), StaticArrays
 holds TreeAMR's two GitHub runs ("Tests"): the quick tier on pull
 requests and pushes to `main`, Julia 1.13 with `--check-bounds=yes` on
 Linux in three jobs, and on a daily schedule when `main` changed (and
-every Monday) the gate tier on Linux at one and four threads, on macOS,
+every Monday) the gate tier on Linux at one and four threads,
 with coverage to Codecov on a Linux cell without forced bounds checks,
 and a viewer job that renders both blast-wave figures and the annulus
 and uploads them, as TreeWave's does.
-Every job builds precompiled code for one fixed CPU per OS,
-`JULIA_CPU_TARGET=x86-64-v3` on Linux and `apple-m1` on macOS, and put
-that target into the cache key, as TreeWave's do: GitHub's Linux runners
+Every job builds precompiled code for one fixed CPU,
+`JULIA_CPU_TARGET=x86-64-v3`, and puts that target into the cache key, as TreeWave's do: GitHub's Linux runners
 have several CPUs, and code built for `native` is refused by a runner
 with a different one, so a cache hit could still mean rebuilding
 everything. Julia does not refuse a cached file built for a different
@@ -4408,8 +4407,7 @@ is not. Its workload has a mode per tier ("Running distributed"): the
 quick tier's at two ranks, the line, the refined box and the adaptive
 blast; the gate's at three, every case but the binary; the full tier's
 the binary too. In the gate it runs once, in `jobs/gate.toml`'s `mpi` run
-under the site's MPI; the other two runs pass `--plain`. CI's macOS cells
-pass `TREEWAVEOLDG_TEST_MPI=0`.
+under the site's MPI; the other two runs pass `--plain`.
 
 **What the quick tier keeps, and what is the gate's** (2026-12-07,
 [history](HISTORY.md#tests)). The quick tier keeps one instance of every

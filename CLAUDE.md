@@ -119,8 +119,7 @@ two threads and one, the line, the refined box and the adaptive blast; in
 the gate tier on three ranks of three, three and one threads, every case
 but the binary; in the full tier the binary too ("Running distributed").
 It is skipped where the budget is under three cores;
-`TREEWAVEOLDG_TEST_MPI=1` or `0` decides it by hand, and CI's macOS cells
-pass `0`. Alone:
+`TREEWAVEOLDG_TEST_MPI=1` or `0` decides it by hand. Alone:
 
 ```bash
 julia --project=test test/runtests.jl mpi_tests
@@ -709,7 +708,7 @@ guards.
 - CI (`.github/workflows/CI.yml`) runs the quick tier with
   `--check-bounds=yes` on Linux on pull requests and pushes to `main`, in
   three jobs; daily when `main` changed and every Monday it runs the gate
-  tier on Linux at one and four threads, on macOS and with the coverage,
+  tier on Linux at one and four threads and with the coverage,
   and the viewer. Markdown-only changes and tags run nothing. So run the
   local run before opening a pull request (above), and the gate before it
   is merged. Do not drop its `check_bounds: 'yes'` lines ("The right-hand
